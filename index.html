@@ -7,6 +7,12 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <title>Zen Ceramic</title>
+    <link rel="manifest" href="manifest.json" />
+    <meta name="theme-color" content="#cbbda6" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Zen Ceramic" />
+    <link rel="apple-touch-icon" href="assets/kapak.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -161,6 +167,9 @@
         <!-- Working HUD (shown only after setup; no size/clay switching mid-work) -->
         <div class="hud-top is-hidden" id="hud-top">
           <div class="controls" aria-label="Çamur yüksekliği">
+            <button type="button" class="ctrl-btn ctrl-btn--icon" id="btn-undo-clay" title="Geri Al" aria-label="Geri Al">
+              ↶
+            </button>
             <button type="button" class="ctrl-btn" id="btn-extend">Uzat</button>
             <button type="button" class="ctrl-btn" id="btn-press">Bastır</button>
             <button type="button" class="ctrl-btn ctrl-btn--reset" id="btn-reset">
@@ -275,6 +284,9 @@
             <button type="button" class="setup-back showcase-btn" id="btn-open-paint">
               Boya & Sırla
             </button>
+            <button type="button" class="setup-back showcase-btn" id="btn-open-stamp">
+              Damga Bas
+            </button>
             <button type="button" class="setup-back showcase-btn" id="btn-save-archive">
               Arşive Ekle
             </button>
@@ -286,6 +298,32 @@
             </button>
           </div>
         </div>
+
+        <!-- Artist Bottom Stamp Modal -->
+        <section class="stamp-modal is-hidden" id="stamp-modal" aria-label="Sanatçı damgası">
+          <div class="stamp-card">
+            <div class="stamp-card__title">Sanatçı Damgası</div>
+            <div class="stamp-card__sub">Ürünün alt tabanına imzanı bas</div>
+            <input
+              type="text"
+              id="stamp-input"
+              class="stamp-input"
+              maxlength="6"
+              value="ZEN"
+              placeholder="İmzan (ör. ZEN)"
+              autocomplete="off"
+            />
+            <div class="stamp-styles" role="radiogroup" aria-label="Damga stili">
+              <button type="button" class="pattern-btn stamp-style-btn is-selected" data-style="seal">Mühür</button>
+              <button type="button" class="pattern-btn stamp-style-btn" data-style="zen">Zen</button>
+              <button type="button" class="pattern-btn stamp-style-btn" data-style="square">Kare</button>
+            </div>
+            <div class="setup-actions">
+              <button type="button" class="setup-back" id="btn-stamp-cancel">Vazgeç</button>
+              <button type="button" class="setup-cta" id="btn-stamp-apply">Damgala</button>
+            </div>
+          </div>
+        </section>
 
         <!-- Phase 3: Ceramic Paint, Pattern & Glaze Studio HUD -->
         <div class="paint-hud is-hidden" id="paint-hud" aria-label="Boyama ve sırlama">
@@ -327,6 +365,9 @@
           </div>
 
           <div class="paint-bottom">
+            <button type="button" class="setup-back showcase-btn" id="btn-undo-paint">
+              ↶ Geri Al
+            </button>
             <button type="button" class="setup-back showcase-btn" id="btn-clear-paint">
               Temizle
             </button>

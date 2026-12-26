@@ -1,0 +1,19 @@
+{
+  "name": "Zen Ceramic - Çömlek Atölyesi",
+  "short_name": "Zen Ceramic",
+  "description": "Mobil öncelikli 3D WebGL2 seramik ve çömlek yapma atölyesi.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1c1916",
+  "theme_color": "#cbbda6",
+  "icons": [
+    {
+      "src": "assets/kapak.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

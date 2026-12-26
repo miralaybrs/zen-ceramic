@@ -213,6 +213,9 @@ function refreshArchiveUI() {
       if (btnOpenPaint) {
         btnOpenPaint.classList.add('is-hidden');
       }
+      if (btnOpenStamp) {
+        btnOpenStamp.classList.add('is-hidden');
+      }
       if (btnOpenArchive) btnOpenArchive.classList.remove('is-hidden');
       showcaseHud.classList.remove('is-hidden');
       potteryScene.openArchivedPiece(item);
@@ -287,10 +290,24 @@ function bindHoldButton(btn, dir) {
   btn.addEventListener('lostpointercapture', stop);
 }
 
+const btnUndoClay = document.getElementById('btn-undo-clay');
 const btnExtend = document.getElementById('btn-extend');
 const btnPress = document.getElementById('btn-press');
 const btnReset = document.getElementById('btn-reset');
 const btnFinish = document.getElementById('btn-finish');
+
+const btnOpenStamp = document.getElementById('btn-open-stamp');
+const stampModal = document.getElementById('stamp-modal');
+const stampInput = document.getElementById('stamp-input');
+const btnStampCancel = document.getElementById('btn-stamp-cancel');
+const btnStampApply = document.getElementById('btn-stamp-apply');
+let selectedStampStyle = 'seal';
+
+if (btnUndoClay) {
+  btnUndoClay.addEventListener('click', () => {
+    potteryScene.undoClay();
+  });
+}
 
 const kilnOverlay = document.getElementById('kiln-overlay');
 const kilnTempEl = document.getElementById('kiln-temp');
@@ -316,6 +333,11 @@ function returnToSetup() {
   if (paintHud) paintHud.classList.add('is-hidden');
   if (btnSaveArchive) btnSaveArchive.classList.remove('is-hidden');
   if (btnOpenPaint) btnOpenPaint.classList.remove('is-hidden');
+  if (btnOpenStamp) {
+    btnOpenStamp.classList.remove('is-hidden', 'is-saved');
+    btnOpenStamp.textContent = 'Damga Bas';
+  }
+  if (stampModal) stampModal.classList.add('is-hidden');
   if (btnGlazeToggle) {
     btnGlazeToggle.classList.remove('is-active');
     btnGlazeToggle.setAttribute('aria-pressed', 'false');
@@ -349,6 +371,10 @@ btnFinish.addEventListener('click', () => {
   }
   if (btnOpenPaint) {
     btnOpenPaint.classList.remove('is-hidden');
+  }
+  if (btnOpenStamp) {
+    btnOpenStamp.classList.remove('is-hidden', 'is-saved');
+    btnOpenStamp.textContent = 'Damga Bas';
   }
   if (showcaseTitleEl) showcaseTitleEl.textContent = 'Fırından Çıktı · 1050°C';
 
@@ -414,9 +440,58 @@ if (btnDonePaint) {
   });
 }
 
+const btnUndoPaint = document.getElementById('btn-undo-paint');
+if (btnUndoPaint) {
+  btnUndoPaint.addEventListener('click', () => {
+    potteryScene.undoPaint();
+  });
+}
+
 if (btnClearPaint) {
   btnClearPaint.addEventListener('click', () => {
     potteryScene.clearPaint();
+  });
+}
+
+// Artist Bottom Stamp modal controls
+const stampStyleBtns = document.querySelectorAll('.stamp-style-btn');
+stampStyleBtns.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedStampStyle = btn.dataset.style || 'seal';
+    stampStyleBtns.forEach((b) => b.classList.toggle('is-selected', b === btn));
+  });
+});
+
+if (btnOpenStamp && stampModal) {
+  btnOpenStamp.addEventListener('click', () => {
+    stampModal.classList.remove('is-hidden');
+    if (stampInput) {
+      stampInput.focus();
+      stampInput.select();
+    }
+  });
+}
+
+if (btnStampCancel && stampModal) {
+  btnStampCancel.addEventListener('click', () => {
+    stampModal.classList.add('is-hidden');
+  });
+}
+
+if (btnStampApply && stampModal) {
+  btnStampApply.addEventListener('click', () => {
+    const sig = stampInput ? stampInput.value : 'ZEN';
+    potteryScene.applyArtistStamp(sig, selectedStampStyle);
+    stampModal.classList.add('is-hidden');
+    if (btnOpenStamp) {
+      btnOpenStamp.textContent = '✓ Damgalı';
+      btnOpenStamp.classList.add('is-saved');
+    }
+    currentPieceSaved = false;
+    if (btnSaveArchive) {
+      btnSaveArchive.textContent = 'Arşive Ekle';
+      btnSaveArchive.classList.remove('is-saved');
+    }
   });
 }
 

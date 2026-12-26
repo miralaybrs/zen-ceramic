@@ -140,6 +140,10 @@ export class ClayPot {
     this.glazeMode = 'matte'; // 'matte' | 'gloss'
     this.hasPaint = false;
 
+    this._undoStack = [];
+    this._paintUndoStack = [];
+    this.stampInfo = null; // { text: 'ZEN', style: 'seal' | 'zen' | 'stamp' }
+
     // Offscreen paint + composite canvases for 60fps ceramic glaze painting
     this._paintSize = 512;
     this._paintCanvas = document.createElement('canvas');
@@ -185,6 +189,145 @@ export class ClayPot {
     this.mesh.name = 'clay-pot';
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
+
+    // Artist's Maker's Mark stamp disc flush on the ceramic underside (visible when peeking underneath!)
+    const stampGeo = new THREE.CircleGeometry(0.55, 48);
+    stampGeo.rotateX(Math.PI / 2); // Faces downward (-Y)
+    this.stampMat = new THREE.MeshStandardMaterial({
+      transparent: true,
+      opacity: 0.92,
+      roughness: 0.85,
+      metalness: 0.0,
+      depthWrite: false
+    });
+    this.stampMesh = new THREE.Mesh(stampGeo, this.stampMat);
+    this.stampMesh.position.y = -0.004;
+    this.stampMesh.visible = false;
+    this.mesh.add(this.stampMesh);
+  }
+
+  /**
+   * Saves a lightweight sculpting undo snapshot (up to 15 steps).
+   */
+  pushUndo() {
+    this._undoStack.push({
+      height: this.height,
+      openProgress: this.openProgress,
+      radii: new Float32Array(this.radii)
+    });
+    if (this._undoStack.length > 15) this._undoStack.shift();
+  }
+
+  undo() {
+    const snap = this._undoStack.pop();
+    if (!snap) return false;
+    this.height = snap.height;
+    this.openProgress = snap.openProgress;
+    this.radii.set(snap.radii);
+    this.targetVolumeMetric = this._computeVolumeMetric();
+    this.markDirty();
+    return true;
+  }
+
+  pushPaintUndo() {
+    const s = this._paintSize;
+    this._paintUndoStack.push({
+      hasPaint: this.hasPaint,
+      imageData: this._paintCtx.getImageData(0, 0, s, s)
+    });
+    if (this._paintUndoStack.length > 12) this._paintUndoStack.shift();
+  }
+
+  undoPaint() {
+    const snap = this._paintUndoStack.pop();
+    if (!snap) return false;
+    this._previewPaint = null;
+    this._paintCtx.putImageData(snap.imageData, 0, 0);
+    this.hasPaint = snap.hasPaint;
+    this._refreshCompositeTexture();
+    this._applyFiredFinish();
+    return true;
+  }
+
+  /**
+   * Impresses an artisan maker's mark onto the bottom underside of the ceramic piece.
+   */
+  applyBottomStamp(text = 'ZEN', style = 'seal') {
+    const clean = (text || 'ZEN').trim().toUpperCase().slice(0, 6) || 'ZEN';
+    this.stampInfo = { text: clean, style };
+
+    const size = 256;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const cx = size / 2;
+    const cy = size / 2;
+
+    ctx.clearRect(0, 0, size, size);
+
+    // Subtle recessed kiln-burnt clay impression shadow
+    ctx.strokeStyle = 'rgba(42, 24, 12, 0.85)';
+    ctx.fillStyle = 'rgba(42, 24, 12, 0.88)';
+    ctx.lineWidth = 7;
+
+    if (style === 'zen') {
+      // Open Zen brushstroke enso circle
+      ctx.beginPath();
+      ctx.arc(cx, cy, 86, 0.35, Math.PI * 2 - 0.15);
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 10;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 72, 0, Math.PI * 2);
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    } else if (style === 'square') {
+      // Traditional square ceramic hanko/chop seal
+      const box = 148;
+      ctx.lineWidth = 8;
+      ctx.strokeRect(cx - box / 2, cy - box / 2, box, box);
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(cx - box / 2 + 11, cy - box / 2 + 11, box - 22, box - 22);
+    } else {
+      // Classic double-ring potter's medallion seal
+      ctx.beginPath();
+      ctx.arc(cx, cy, 90, 0, Math.PI * 2);
+      ctx.lineWidth = 7;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 76, 0, Math.PI * 2);
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    // Crisp embossed artist initials / signature
+    const fontSize = clean.length <= 3 ? 52 : clean.length <= 4 ? 42 : 34;
+    ctx.font = `700 ${fontSize}px "Fuzzy Bubbles", Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(clean, cx, cy + 3);
+
+    // Tiny subtle year/atelier dot accent
+    ctx.beginPath();
+    ctx.arc(cx, cy + 46, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (this.stampMat.map) this.stampMat.map.dispose();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    this.stampMat.map = tex;
+    this.stampMat.needsUpdate = true;
+
+    const footScale = Math.max(0.45, Math.min(1.25, this.radii[0] * 0.92));
+    this.stampMesh.scale.set(footScale, 1, footScale);
+    this.stampMesh.visible = true;
+  }
+
+  clearBottomStamp() {
+    this.stampInfo = null;
+    if (this.stampMesh) this.stampMesh.visible = false;
   }
 
   _applyPresetLimits(sizeKey) {
@@ -627,6 +770,7 @@ export class ClayPot {
   }
 
   clearPaint() {
+    this.pushPaintUndo();
     this._paintCtx.clearRect(0, 0, this._paintSize, this._paintSize);
     this._previewPaint = null;
     this.hasPaint = false;
@@ -694,6 +838,7 @@ export class ClayPot {
    * keeping natural stoneware pores subtly visible underneath.
    */
   fillAllPaint(colorHex) {
+    this.pushPaintUndo();
     const s = this._paintSize;
     const ctx = this._paintCtx;
     ctx.save();
@@ -710,6 +855,7 @@ export class ClayPot {
    * Commits/stamps a horizontal ceramic glaze band or pattern onto the vessel at worldY.
    */
   paintAtHeight(worldY, colorHex, pattern = 'solid', sizeScale = 1.0) {
+    this.pushPaintUndo();
     this._previewPaint = null;
     this._drawPatternOnCtx(this._paintCtx, worldY, colorHex, pattern, sizeScale);
     this.hasPaint = true;
@@ -1229,7 +1375,8 @@ export class ClayPot {
       openProgress: this.openProgress,
       radii: Array.from(this.radii),
       glazeMode: this.glazeMode,
-      paintData: this.hasPaint ? this._paintCanvas.toDataURL('image/png') : null
+      paintData: this.hasPaint ? this._paintCanvas.toDataURL('image/png') : null,
+      stampInfo: this.stampInfo ? { ...this.stampInfo } : null
     };
   }
 
@@ -1276,9 +1423,17 @@ export class ClayPot {
     this.targetVolumeMetric = this._computeVolumeMetric();
     this.setFiredProgress(1);
     this.updateGeometry();
+    if (data.stampInfo && data.stampInfo.text) {
+      this.applyBottomStamp(data.stampInfo.text, data.stampInfo.style || 'seal');
+    } else {
+      this.clearBottomStamp();
+    }
   }
 
   reset() {
+    this._undoStack.length = 0;
+    this._paintUndoStack.length = 0;
+    this.clearBottomStamp();
     this._morphActive = false;
     this._colorMorphActive = false;
     this._texCrossfade = 1;

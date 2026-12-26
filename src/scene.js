@@ -82,6 +82,7 @@ export class PotteryScene {
     this._galleryBgImg.src = 'assets/galeri.jpg';
     this._lastMoisturePct = -1;
     this._hintTimeout = null;
+    this._openHintShown = false; // One-time onboarding hint for thumb-opening solid clay lump
     this._fpsFrames = 0;
     this._fpsLastUpdate = performance.now();
     this._guideVisible = false;
@@ -868,6 +869,10 @@ export class PotteryScene {
 
         this._drag.active = true;
         this._drag.mode = hitTopCenter ? 'open' : 'clay';
+        // Save sculpting undo snapshot once at the beginning of each clay stroke
+        if (this.activeTool !== 'sponge') {
+          this.clay.pushUndo();
+        }
         this._drag.pointerId = e.pointerId;
         this._drag.lastX = e.clientX;
         this._drag.lastY = e.clientY;
@@ -1136,6 +1141,11 @@ export class PotteryScene {
           this.wheelSpeed = this._drag.smoothedVel;
           this.spinHoldTimer = this.spinHoldDuration;
           this._braking = false;
+          // Show one-time onboarding tip the first time user spins a solid clay mound
+          if (!this._openHintShown && this.clay.openProgress < 0.2) {
+            this._openHintShown = true;
+            this._showHint('İçini açmak için üst ortasına basılı tut');
+          }
         } else {
           // Smoothly slow down to a stop over ~1.5-2 seconds instead of snapping dead
           this.spinHoldTimer = 0;
@@ -1239,6 +1249,7 @@ export class PotteryScene {
         return;
       }
       this._heightActionStartTime = performance.now();
+      this.clay.pushUndo();
       // Fine, controllable micro-step on single tap
       const moved = this.clay.adjustHeight(dir * 0.018 * spinFactor);
       if (moved) {
@@ -1500,6 +1511,25 @@ export class PotteryScene {
     this._showcase.pitch = 0.28;
     const rect = this.stageEl.getBoundingClientRect();
     this._updateCameraProjection(Math.max(1, Math.round(rect.width)), Math.max(1, Math.round(rect.height)));
+  }
+
+  undoClay() {
+    this.audio.unlock();
+    if (this.clay.undo()) {
+      this._syncContactRing();
+    }
+  }
+
+  undoPaint() {
+    this.audio.unlock();
+    this.clay.undoPaint();
+  }
+
+  applyArtistStamp(text, style) {
+    this.audio.unlock();
+    this.clay.applyBottomStamp(text, style);
+    // Gently tilt up slightly & show toast so user knows they can peek underneath in Archive!
+    this._showHint('Damga tabana basıldı · Arşivde altına bakabilirsin');
   }
 
   resetClay() {

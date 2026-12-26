@@ -61,6 +61,7 @@ export function saveToArchive(pieceData, thumbDataUrl) {
     radii: Array.from(pieceData.radii, (r) => Number(r.toFixed(4))),
     glazeMode: pieceData.glazeMode || 'matte',
     paintData: pieceData.paintData || null,
+    stampInfo: pieceData.stampInfo || null,
     thumb: thumbDataUrl
   };
 
