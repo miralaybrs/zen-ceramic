@@ -216,6 +216,10 @@ function refreshArchiveUI() {
       if (btnOpenStamp) {
         btnOpenStamp.classList.add('is-hidden');
       }
+      if (btnPeekBottom) {
+        btnPeekBottom.classList.remove('is-saved');
+        btnPeekBottom.textContent = 'Altına Bak';
+      }
       if (btnOpenArchive) btnOpenArchive.classList.remove('is-hidden');
       showcaseHud.classList.remove('is-hidden');
       potteryScene.openArchivedPiece(item);
@@ -297,6 +301,7 @@ const btnReset = document.getElementById('btn-reset');
 const btnFinish = document.getElementById('btn-finish');
 
 const btnOpenStamp = document.getElementById('btn-open-stamp');
+const btnPeekBottom = document.getElementById('btn-peek-bottom');
 const stampModal = document.getElementById('stamp-modal');
 const stampInput = document.getElementById('stamp-input');
 const btnStampCancel = document.getElementById('btn-stamp-cancel');
@@ -337,6 +342,10 @@ function returnToSetup() {
     btnOpenStamp.classList.remove('is-hidden', 'is-saved');
     btnOpenStamp.textContent = 'Damga Bas';
   }
+  if (btnPeekBottom) {
+    btnPeekBottom.classList.remove('is-saved');
+    btnPeekBottom.textContent = 'Altına Bak';
+  }
   if (stampModal) stampModal.classList.add('is-hidden');
   if (btnGlazeToggle) {
     btnGlazeToggle.classList.remove('is-active');
@@ -375,6 +384,10 @@ btnFinish.addEventListener('click', () => {
   if (btnOpenStamp) {
     btnOpenStamp.classList.remove('is-hidden', 'is-saved');
     btnOpenStamp.textContent = 'Damga Bas';
+  }
+  if (btnPeekBottom) {
+    btnPeekBottom.classList.remove('is-saved');
+    btnPeekBottom.textContent = 'Altına Bak';
   }
   if (showcaseTitleEl) showcaseTitleEl.textContent = 'Fırından Çıktı · 1050°C';
 
@@ -487,11 +500,23 @@ if (btnStampApply && stampModal) {
       btnOpenStamp.textContent = '✓ Damgalı';
       btnOpenStamp.classList.add('is-saved');
     }
+    if (btnPeekBottom) {
+      btnPeekBottom.textContent = 'Düzelt';
+      btnPeekBottom.classList.add('is-saved');
+    }
     currentPieceSaved = false;
     if (btnSaveArchive) {
       btnSaveArchive.textContent = 'Arşive Ekle';
       btnSaveArchive.classList.remove('is-saved');
     }
+  });
+}
+
+if (btnPeekBottom) {
+  btnPeekBottom.addEventListener('click', () => {
+    const peeking = potteryScene.toggleBottomPeek();
+    btnPeekBottom.textContent = peeking ? 'Düzelt' : 'Altına Bak';
+    btnPeekBottom.classList.toggle('is-saved', peeking);
   });
 }
 

@@ -190,18 +190,17 @@ export class ClayPot {
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
 
-    // Artist's Maker's Mark stamp disc flush on the ceramic underside (visible when peeking underneath!)
+    // Artist's Maker's Mark stamp disc flush on the ceramic underside (visible when flipping/peeking underneath!)
     const stampGeo = new THREE.CircleGeometry(0.55, 48);
     stampGeo.rotateX(Math.PI / 2); // Faces downward (-Y)
-    this.stampMat = new THREE.MeshStandardMaterial({
+    this.stampMat = new THREE.MeshBasicMaterial({
       transparent: true,
-      opacity: 0.92,
-      roughness: 0.85,
-      metalness: 0.0,
+      opacity: 0.94,
+      side: THREE.DoubleSide,
       depthWrite: false
     });
     this.stampMesh = new THREE.Mesh(stampGeo, this.stampMat);
-    this.stampMesh.position.y = -0.004;
+    this.stampMesh.position.y = -0.008;
     this.stampMesh.visible = false;
     this.mesh.add(this.stampMesh);
   }
@@ -266,9 +265,11 @@ export class ClayPot {
 
     ctx.clearRect(0, 0, size, size);
 
-    // Subtle recessed kiln-burnt clay impression shadow
-    ctx.strokeStyle = 'rgba(42, 24, 12, 0.85)';
-    ctx.fillStyle = 'rgba(42, 24, 12, 0.88)';
+    // High-contrast artisan stamp (warm gold/cream on dark Siyah clay, deep kiln-burnt brown on lighter clays)
+    const isDarkClay = this.clayTypeKey === 'clay_05' || this.clayTypeKey === 'clay_04';
+    const ink = isDarkClay ? 'rgba(244, 214, 162, 0.92)' : 'rgba(42, 22, 10, 0.88)';
+    ctx.strokeStyle = ink;
+    ctx.fillStyle = ink;
     ctx.lineWidth = 7;
 
     if (style === 'zen') {

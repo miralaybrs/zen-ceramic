@@ -128,7 +128,9 @@ export class PotteryScene {
       yaw: 0,
       yawVel: 0.42, // Gentle showcase turntable spin until user drags
       pitch: 0.35, // Slight elevated gallery viewing angle
-      dragging: false
+      dragging: false,
+      peekBottom: false, // Smoothly lifts & tilts ceramic to inspect the bottom artist stamp!
+      peekProgress: 0
     };
     this._shapeHeightNorm = 0.5;
     this._heightAction = 0; // +1 = extend (Uzat), -1 = press (Bastır), 0 = idle
@@ -973,7 +975,7 @@ export class PotteryScene {
         const dYaw = (dx / Math.max(rect.width, 1)) * Math.PI * 2.2;
         this.wheelGroup.rotation.y += dYaw;
         this._showcase.yawVel = THREE.MathUtils.clamp(dYaw / dt, -10, 10);
-        const minPitch = this.mode === 'archive' ? -1.15 : -0.15;
+        const minPitch = this.mode === 'archive' ? -1.45 : -0.15;
         const maxPitch = this.mode === 'archive' ? 1.75 : 1.35;
         this._showcase.pitch = THREE.MathUtils.clamp(
           this._showcase.pitch + (dy / Math.max(rect.height, 1)) * 2.4,
@@ -1313,6 +1315,10 @@ export class PotteryScene {
     this._braking = false;
     this._camOrbit.targetYaw = 0;
     this._camOrbit.targetPitch = 0;
+    this._showcase.peekBottom = false;
+    this._showcase.peekProgress = 0;
+    this.clay.mesh.rotation.x = 0;
+    this.clay.mesh.position.y = 0;
     this.kilnLight.intensity = 0;
     this._hideGuideVisual();
     this._setBackdrop('assets/atolye.jpg');
@@ -1413,8 +1419,12 @@ export class PotteryScene {
     const prevAo = this.aoMesh ? this.aoMesh.visible : false;
     const prevDust = this.dustPoints ? this.dustPoints.visible : false;
     const prevMode = this.mode;
+    const prevMeshY = this.clay.mesh.position.y;
+    const prevMeshRotX = this.clay.mesh.rotation.x;
 
-    // Temporarily render clean single-product gallery frame
+    // Temporarily render clean upright single-product gallery frame
+    this.clay.mesh.position.y = 0;
+    this.clay.mesh.rotation.x = 0;
     this._setStudioWheelVisible(false, false, false);
     if (this.dustPoints) this.dustPoints.visible = false;
     this.mode = 'archive';
@@ -1430,6 +1440,8 @@ export class PotteryScene {
 
     // Restore live showcase scene seamlessly
     this.mode = prevMode;
+    this.clay.mesh.position.y = prevMeshY;
+    this.clay.mesh.rotation.x = prevMeshRotX;
     if (this.wheelHeadGroup) this.wheelHeadGroup.visible = prevWheel;
     if (this.baseMesh) this.baseMesh.visible = prevBase;
     if (this.clayContactRing) this.clayContactRing.visible = prevRing;
@@ -1453,6 +1465,7 @@ export class PotteryScene {
     if (this.sparkPoints) this.sparkPoints.visible = false;
     this._targetCamDist = 8.1;
     this._showcase.pitch = 0.25;
+    this._showcase.peekBottom = false;
   }
 
   exitPaintMode() {
@@ -1509,6 +1522,7 @@ export class PotteryScene {
     this._targetCamDist = 7.2;
     this._showcase.yawVel = 0.34;
     this._showcase.pitch = 0.28;
+    this._showcase.peekBottom = false;
     const rect = this.stageEl.getBoundingClientRect();
     this._updateCameraProjection(Math.max(1, Math.round(rect.width)), Math.max(1, Math.round(rect.height)));
   }
@@ -1528,8 +1542,18 @@ export class PotteryScene {
   applyArtistStamp(text, style) {
     this.audio.unlock();
     this.clay.applyBottomStamp(text, style);
-    // Gently tilt up slightly & show toast so user knows they can peek underneath in Archive!
-    this._showHint('Damga tabana basıldı · Arşivde altına bakabilirsin');
+    // Automatically lift & tilt the ceramic up so the user immediately sees their bottom stamp!
+    this._showcase.peekBottom = true;
+    this._showHint('Damga basıldı — tekrar dokunup düzeltebilirsin');
+  }
+
+  toggleBottomPeek() {
+    this._showcase.peekBottom = !this._showcase.peekBottom;
+    return this._showcase.peekBottom;
+  }
+
+  setBottomPeek(val) {
+    this._showcase.peekBottom = Boolean(val);
   }
 
   resetClay() {
@@ -1854,6 +1878,22 @@ export class PotteryScene {
       this._parallax.curX += (this._parallax.targetX - this._parallax.curX) * pLerp;
       this._parallax.curY += (this._parallax.targetY - this._parallax.curY) * pLerp;
 
+      // Smooth lift-and-tilt animation when inspecting the bottom Artist's Maker's Stamp!
+      const wantPeek =
+        (this.mode === 'showcase' || this.mode === 'archive') && this._showcase.peekBottom;
+      const targetPeek = wantPeek ? 1 : 0;
+      this._showcase.peekProgress +=
+        (targetPeek - this._showcase.peekProgress) * (1 - Math.exp(-7.5 * dt));
+      const pk = this._showcase.peekProgress;
+      if (pk > 0.001) {
+        // Lift ceramic cleanly above pedestal and tip bottom toward the camera
+        this.clay.mesh.position.y = pk * 1.15;
+        this.clay.mesh.rotation.x = -pk * 1.32;
+      } else if (this.clay.mesh.position.y !== 0 || this.clay.mesh.rotation.x !== 0) {
+        this.clay.mesh.position.y = 0;
+        this.clay.mesh.rotation.x = 0;
+      }
+
       const isGalleryView =
         this.mode === 'showcase' || this.mode === 'paint' || this.mode === 'archive';
       const camX = THREE.MathUtils.clamp(
@@ -1863,16 +1903,16 @@ export class PotteryScene {
         -2.6,
         2.6
       );
-      const lookY = isGalleryView ? this.clay.height * 0.42 : 0;
+      const lookY = isGalleryView ? this.clay.height * 0.42 + pk * 0.65 : 0;
 
       let camY;
       let camZ = this._baseCamZ;
       if (this.mode === 'archive') {
         // True spherical vertical orbit so user can inspect BOTH the underside foot & top hollow interior!
         const elevAngle = THREE.MathUtils.clamp(
-          0.22 + this._showcase.pitch * 0.72,
-          -0.68,
-          1.12
+          0.22 + this._showcase.pitch * 0.82,
+          -1.38,
+          1.18
         );
         const dist = this._camDist;
         camY = lookY + Math.sin(elevAngle) * dist - this._parallax.curY * 0.35;
