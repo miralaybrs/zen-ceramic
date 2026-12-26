@@ -1,0 +1,5 @@
+node_modules/
+dist/
+malzeme/
+.DS_Store
+*.log

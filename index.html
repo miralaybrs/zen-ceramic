@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Zen Ceramic</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fuzzy+Bubbles:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <main class="viewport">
+      <div class="stage" id="stage">
+        <img
+          id="bg-image"
+          src="assets/atolye.jpg"
+          alt="Seramik atölyesi"
+          draggable="false"
+        />
+        <canvas id="pottery-canvas"></canvas>
+
+        <!-- Full-stage Zen Ceramic cover preloader + Mode Selection -->
+        <div class="loading-screen" id="loading-screen" aria-live="polite">
+          <img
+            class="loading-cover"
+            src="assets/kapak.png"
+            alt="Zen Ceramic"
+            draggable="false"
+          />
+          <div class="loading-footer" id="loading-footer">
+            <div class="loading-row">
+              <span class="loading-sub" id="loading-status">Atölye hazırlanıyor...</span>
+              <span class="loading-pct" id="loading-pct">0%</span>
+            </div>
+            <div class="loading-bar">
+              <div class="loading-bar__fill" id="loading-bar-fill"></div>
+            </div>
+          </div>
+
+          <div class="mode-menu is-hidden" id="mode-menu" aria-label="Oyun modu seçimi">
+            <button type="button" class="mode-btn mode-btn--primary" id="btn-mode-sandbox">
+              <span class="mode-btn__title">Sandbox Modu</span>
+              <span class="mode-btn__sub">Serbest çömlek atölyesi</span>
+            </button>
+            <button type="button" class="mode-btn mode-btn--shop" id="btn-mode-shop">
+              <span class="mode-btn__title">Mağaza Modu</span>
+              <span class="mode-btn__sub">Müşteri siparişleri · Yakında</span>
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="archive-open-btn"
+          id="btn-open-archive"
+          aria-label="Atölye Arşivi"
+          title="Arşivim"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="4" width="7" height="7" rx="1.5" />
+            <rect x="14" y="4" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+          <span>Arşiv</span>
+          <span class="archive-open-btn__count" id="archive-count">0</span>
+        </button>
+
+        <button
+          type="button"
+          class="music-btn"
+          id="btn-music-toggle"
+          aria-label="Müziği aç veya kapat"
+          aria-pressed="true"
+          title="Müzik"
+        >
+          <svg class="music-btn__on" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 18V6l11-2v12" />
+            <circle cx="6.5" cy="18" r="2.5" />
+            <circle cx="17.5" cy="16" r="2.5" />
+          </svg>
+          <svg class="music-btn__off" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 18V6l11-2v12" />
+            <circle cx="6.5" cy="18" r="2.5" />
+            <circle cx="17.5" cy="16" r="2.5" />
+            <path d="M3 3l18 18" />
+          </svg>
+        </button>
+
+        <div class="fps-badge" id="fps-badge" aria-live="off">-- FPS</div>
+
+        <!-- Opening 2-step setup overlay (Size -> Clay Color -> Start) -->
+        <section class="setup-overlay" id="setup-overlay" aria-label="Çamur seçimi">
+          <div class="setup-card">
+            <div class="setup-step" id="setup-step-size">
+              <div class="setup-badge">1 / 2</div>
+              <h1 class="setup-title">Çamur Boyutunu Seç</h1>
+              <div class="size-cards" role="radiogroup" aria-label="Çamur boyutu">
+                <button type="button" class="size-card" data-size="S" aria-checked="false">
+                  <span class="size-card__tag">S</span>
+                  <span class="size-card__name">Küçük</span>
+                  <span class="size-card__desc">Fincan · Mini Tabak</span>
+                </button>
+                <button type="button" class="size-card is-selected" data-size="M" aria-checked="true">
+                  <span class="size-card__tag">M</span>
+                  <span class="size-card__name">Orta</span>
+                  <span class="size-card__desc">Kupa · Kase · Vazo</span>
+                </button>
+                <button type="button" class="size-card" data-size="L" aria-checked="false">
+                  <span class="size-card__tag">L</span>
+                  <span class="size-card__name">Büyük</span>
+                  <span class="size-card__desc">Çanak · Uzun Vazo</span>
+                </button>
+              </div>
+              <div class="setup-actions">
+                <button type="button" class="setup-cta" id="btn-setup-next">
+                  Devam Et →
+                </button>
+              </div>
+            </div>
+
+            <div class="setup-step is-hidden" id="setup-step-clay">
+              <div class="setup-badge">2 / 2</div>
+              <h1 class="setup-title">Toprak Rengini Seç</h1>
+              <div class="clay-swatches" role="radiogroup" aria-label="Toprak rengi">
+                <button type="button" class="clay-swatch" data-clay="clay_01" aria-checked="false">
+                  <span class="clay-swatch__thumb" style="background-image: url('assets/clay_01.webp')"></span>
+                  <span class="clay-swatch__name">Krem</span>
+                </button>
+                <button type="button" class="clay-swatch is-selected" data-clay="clay_02" aria-checked="true">
+                  <span class="clay-swatch__thumb" style="background-image: url('assets/clay_02.webp')"></span>
+                  <span class="clay-swatch__name">Doğal</span>
+                </button>
+                <button type="button" class="clay-swatch" data-clay="clay_03" aria-checked="false">
+                  <span class="clay-swatch__thumb" style="background-image: url('assets/clay_03.webp')"></span>
+                  <span class="clay-swatch__name">Terakota</span>
+                </button>
+                <button type="button" class="clay-swatch" data-clay="clay_04" aria-checked="false">
+                  <span class="clay-swatch__thumb" style="background-image: url('assets/clay_04.webp')"></span>
+                  <span class="clay-swatch__name">Toprak</span>
+                </button>
+                <button type="button" class="clay-swatch" data-clay="clay_05" aria-checked="false">
+                  <span class="clay-swatch__thumb" style="background-image: url('assets/clay_05.webp')"></span>
+                  <span class="clay-swatch__name">Siyah</span>
+                </button>
+              </div>
+              <div class="setup-actions">
+                <button type="button" class="setup-back" id="btn-setup-back">← Geri</button>
+                <button type="button" class="setup-cta" id="btn-setup-start">Başla</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Working HUD (shown only after setup; no size/clay switching mid-work) -->
+        <div class="hud-top is-hidden" id="hud-top">
+          <div class="controls" aria-label="Çamur yüksekliği">
+            <button type="button" class="ctrl-btn" id="btn-extend">Uzat</button>
+            <button type="button" class="ctrl-btn" id="btn-press">Bastır</button>
+            <button type="button" class="ctrl-btn ctrl-btn--reset" id="btn-reset">
+              Baştan
+            </button>
+            <button type="button" class="ctrl-btn ctrl-btn--finish" id="btn-finish">
+              Fırınla
+            </button>
+          </div>
+
+          <div class="tools" role="radiogroup" aria-label="Şekillendirme aletleri">
+            <button
+              type="button"
+              class="tool-btn is-selected"
+              data-tool="hand"
+              aria-checked="true"
+              title="El: Genel şekillendirme"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M7.5 11.5V6.5a1.25 1.25 0 0 1 2.5 0V10m0-4.5a1.25 1.25 0 0 1 2.5 0V10m0-3.5a1.25 1.25 0 0 1 2.5 0V11m0-2a1.25 1.25 0 0 1 2.5 0v5.2a5.8 5.8 0 0 1-5.8 5.8h-.7a5.5 5.5 0 0 1-4.8-2.8L4.7 14a1.3 1.3 0 0 1 2.1-1.5l.7.9"
+                />
+              </svg>
+              <span>El</span>
+            </button>
+            <button
+              type="button"
+              class="tool-btn tool-btn--sponge"
+              id="btn-tool-sponge"
+              data-tool="sponge"
+              aria-checked="false"
+              title="Sünger: Yüzeyi yumuşat ve çamuru ıslat"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="4" y="7" width="16" height="10" rx="4" />
+                <circle cx="9" cy="11" r="0.9" fill="currentColor" stroke="none" />
+                <circle cx="13.5" cy="10" r="0.9" fill="currentColor" stroke="none" />
+                <circle cx="15.5" cy="13.5" r="0.9" fill="currentColor" stroke="none" />
+                <circle cx="10.5" cy="14" r="0.9" fill="currentColor" stroke="none" />
+              </svg>
+              <span>Sünger</span>
+              <span class="moisture-bar" aria-hidden="true">
+                <span class="moisture-bar__fill" id="moisture-fill"></span>
+              </span>
+            </button>
+            <button
+              type="button"
+              class="tool-btn"
+              data-tool="rib"
+              aria-checked="false"
+              title="Sıyırıcı: Düz duvar ve tabak açma"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M5 16.5C5 10.5 9.5 6.5 15.5 6.5c2 0 3.5 1.2 3.5 3 0 4.5-4.2 8-10.5 8H6.5A1.5 1.5 0 0 1 5 16.5Z"
+                />
+              </svg>
+              <span>Sıyırıcı</span>
+            </button>
+            <button
+              type="button"
+              class="tool-btn"
+              data-tool="carve"
+              aria-checked="false"
+              title="Oyma Ucu: İnce yatay yiv ve halka"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M18.5 5.5 8 16l-3 3 3-3 10.5-10.5Z" />
+                <path d="m14.5 6.5 3 3" />
+              </svg>
+              <span>Oyma</span>
+            </button>
+          </div>
+
+          <div class="moisture-meter" id="moisture-meter" aria-label="Çamur nemi">
+            <svg class="moisture-meter__drop" id="moisture-drop" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2.8C12 2.8 6 10.1 6 14.5a6 6 0 0 0 12 0C18 10.1 12 2.8 12 2.8Z" />
+            </svg>
+            <div class="moisture-meter__track">
+              <div class="moisture-meter__fill" id="moisture-bar-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="spin-hint" id="spin-hint" aria-live="polite">
+          Şekil vermek için önce tablayı çevirin
+        </div>
+
+        <div class="wheel-indicator is-hidden" id="wheel-indicator" aria-hidden="true">
+          <span class="wheel-indicator__arrow wheel-indicator__arrow--left">‹</span>
+          <span class="wheel-indicator__label">Çevir</span>
+          <span class="wheel-indicator__arrow wheel-indicator__arrow--right">›</span>
+        </div>
+
+        <div class="tool-cursor" id="tool-cursor" aria-hidden="true"></div>
+
+        <!-- Kiln Firing Overlay (20°C -> 1050°C) -->
+        <div class="kiln-overlay is-hidden" id="kiln-overlay" aria-live="polite">
+          <div class="kiln-pill">
+            <span class="kiln-pill__label">Fırınlanıyor</span>
+            <span class="kiln-pill__temp" id="kiln-temp">20°C</span>
+          </div>
+        </div>
+
+        <!-- 360° Showcase / Gallery Inspection HUD -->
+        <div class="showcase-hud is-hidden" id="showcase-hud" aria-label="Vitrin inceleme">
+          <div class="showcase-header">
+            <div class="showcase-title" id="showcase-title">Fırından Çıktı · 1050°C</div>
+            <div class="showcase-sub">Çevirip 360° incele</div>
+          </div>
+          <div class="showcase-actions">
+            <button type="button" class="setup-back showcase-btn" id="btn-open-paint">
+              Boya & Sırla
+            </button>
+            <button type="button" class="setup-back showcase-btn" id="btn-save-archive">
+              Arşive Ekle
+            </button>
+            <button type="button" class="setup-back showcase-btn" id="btn-photo">
+              Fotoğraf
+            </button>
+            <button type="button" class="setup-cta showcase-btn" id="btn-new-piece">
+              Yeni Parça
+            </button>
+          </div>
+        </div>
+
+        <!-- Phase 3: Ceramic Paint, Pattern & Glaze Studio HUD -->
+        <div class="paint-hud is-hidden" id="paint-hud" aria-label="Boyama ve sırlama">
+          <div class="paint-top">
+            <div class="paint-colors" role="radiogroup" aria-label="Sır renkleri">
+              <button type="button" class="paint-color is-selected" data-color="#1f4e8c" style="--swatch:#1f4e8c" title="Kobalt"></button>
+              <button type="button" class="paint-color" data-color="#2c8c8a" style="--swatch:#2c8c8a" title="Turkuaz"></button>
+              <button type="button" class="paint-color" data-color="#5b7f67" style="--swatch:#5b7f67" title="Adaçayı"></button>
+              <button type="button" class="paint-color" data-color="#ebe1cb" style="--swatch:#ebe1cb" title="Kemik"></button>
+              <button type="button" class="paint-color" data-color="#d99b38" style="--swatch:#d99b38" title="Hardal"></button>
+              <button type="button" class="paint-color" data-color="#c97a72" style="--swatch:#c97a72" title="Gül Kurusu"></button>
+              <button type="button" class="paint-color" data-color="#b84a32" style="--swatch:#b84a32" title="Kiremit"></button>
+              <button type="button" class="paint-color" data-color="#242426" style="--swatch:#242426" title="Siyah"></button>
+            </div>
+
+            <div class="paint-patterns" role="radiogroup" aria-label="Desenler">
+              <button type="button" class="pattern-btn is-selected" data-pattern="solid">Bant</button>
+              <button type="button" class="pattern-btn" data-pattern="stripes">Çizgi</button>
+              <button type="button" class="pattern-btn" data-pattern="dots">Nokta</button>
+              <button type="button" class="pattern-btn" data-pattern="wave">Dalga</button>
+              <button type="button" class="pattern-btn" data-pattern="zigzag">Zikzak</button>
+              <button type="button" class="pattern-btn" data-pattern="diamonds">Baklava</button>
+              <button type="button" class="pattern-btn" data-pattern="leaves">Yaprak</button>
+            </div>
+
+            <div class="paint-subbar">
+              <div class="paint-sizes" role="radiogroup" aria-label="Desen boyutu">
+                <button type="button" class="pattern-btn paint-size-btn" data-psize="0.65" title="İnce">S</button>
+                <button type="button" class="pattern-btn paint-size-btn is-selected" data-psize="1.0" title="Orta">M</button>
+                <button type="button" class="pattern-btn paint-size-btn" data-psize="1.55" title="Kalın">L</button>
+              </div>
+              <button type="button" class="pattern-btn" id="btn-fill-all" title="Tüm kabı tek renk boya">
+                Komple
+              </button>
+              <button type="button" class="pattern-btn pattern-btn--glaze" id="btn-glaze-toggle" aria-pressed="false">
+                Cam Sır
+              </button>
+            </div>
+          </div>
+
+          <div class="paint-bottom">
+            <button type="button" class="setup-back showcase-btn" id="btn-clear-paint">
+              Temizle
+            </button>
+            <button type="button" class="setup-cta showcase-btn" id="btn-done-paint">
+              Tamamla
+            </button>
+          </div>
+        </div>
+
+        <!-- 3D Archive / Collection Gallery Modal -->
+        <section class="archive-modal is-hidden" id="archive-modal" aria-label="Atölye Arşivi">
+          <div class="archive-panel">
+            <div class="archive-panel__header">
+              <h2 class="archive-panel__title">Atölye Arşivi</h2>
+              <button type="button" class="archive-close" id="btn-close-archive" aria-label="Kapat">
+                ✕
+              </button>
+            </div>
+            <div class="archive-grid" id="archive-grid"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
