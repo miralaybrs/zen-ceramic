@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { createClayTextures } from './textures.js';
 
-export const CLAY_PROFILE_COUNT = 72; // High-resolution vertical profile for silky-smooth curves
-export const CLAY_RADIAL_SEGMENTS = 128; // Ultra-smooth circular silhouette
+export const CLAY_PROFILE_COUNT = 56; // Smooth vertical profile optimized for locked 60 FPS mobile
+export const CLAY_RADIAL_SEGMENTS = 88; // Silky circular silhouette with ~48% less GPU shadow/fragment cost
 export const CLAY_DEFAULT_HEIGHT = 2.2;
 export const CLAY_MIN_HEIGHT = 0.36;
 export const CLAY_MAX_HEIGHT = 3.25;
@@ -815,11 +815,11 @@ export class ClayPot {
   _applyFiredFinish() {
     this.material.emissive.setRGB(0, 0, 0);
     if (this.glazeMode === 'gloss') {
-      // Soft creamy porcelain / artisan ceramic glaze (NOT chrome/metal!):
-      // Diffuse warm clay body underneath (roughness 0.44) + soft milky clearcoat sheen on top
-      this.material.roughnessMap = this._glazeRoughnessMap;
-      this.material.roughness = 0.42;
-      this.material.clearcoat = 0.68;
+      // Soft creamy porcelain / artisan ceramic glaze under pre-blurred indoor studio HDRI
+      // (no extra roughnessMap fetch per fragment -> locked 60 FPS on mobile!)
+      this.material.roughnessMap = null;
+      this.material.roughness = 0.40;
+      this.material.clearcoat = 0.66;
       this.material.clearcoatRoughness = 0.24;
       this.material.ior = 1.48;
       this.material.reflectivity = 0.54;

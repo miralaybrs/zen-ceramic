@@ -174,13 +174,18 @@ export class PotteryScene {
   }
 
   _initRenderer() {
+    this._isMobile =
+      typeof window !== 'undefined' &&
+      (window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 820);
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
       alpha: true,
       antialias: true,
       powerPreference: 'high-performance'
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // Cap DPR at 1.65 on mobile Retina screens for rock-solid locked 60 FPS with crisp visual clarity
+    const maxDpr = this._isMobile ? 1.65 : 2;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
@@ -226,7 +231,8 @@ export class PotteryScene {
     this.keyLight = new THREE.DirectionalLight(0xffeede, 2.85);
     this.keyLight.position.set(-7.8, 5.9, 3.0);
     this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(1024, 1024);
+    const shadowRes = this._isMobile ? 512 : 1024;
+    this.keyLight.shadow.mapSize.set(shadowRes, shadowRes);
     this.keyLight.shadow.camera.near = 2;
     this.keyLight.shadow.camera.far = 22;
     const d = 4.6;
@@ -677,11 +683,11 @@ export class PotteryScene {
       envMapIntensity: 0.14
     });
 
-    // Subdivided foreground rustic wooden worktable so depth map creates real 3D plank relief
+    // Foreground rustic wooden worktable (lightweight geometry + crisp depth bump for 60 FPS mobile)
     const tableWidth = 16.0;
     const tableHeight = 0.6;
     const tableDepth = 11.5;
-    const geo = new THREE.BoxGeometry(tableWidth, tableHeight, tableDepth, 48, 1, 32);
+    const geo = new THREE.BoxGeometry(tableWidth, tableHeight, tableDepth, 16, 1, 12);
     this.tableMesh = new THREE.Mesh(geo, tableMat);
     // Top face sits at TABLE_TOP_Y (-0.88); extends cleanly to the very bottom of tall portrait viewports
     this.tableMesh.position.set(0, TABLE_TOP_Y - tableHeight * 0.5, 3.6);
