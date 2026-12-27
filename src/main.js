@@ -226,6 +226,7 @@ function refreshArchiveUI() {
       if (btnOpenArchive) btnOpenArchive.classList.remove('is-hidden');
       showcaseHud.classList.remove('is-hidden');
       potteryScene.openArchivedPiece(item);
+      setCamRailVisible(true);
     });
 
     const delBtn = card.querySelector('.archive-item__del');
@@ -270,6 +271,7 @@ btnSetupStart.addEventListener('click', () => {
     wheelIndicatorEl.classList.remove('is-hidden');
   }
   potteryScene.startSession();
+  setCamRailVisible(true);
 });
 
 // Wire Uzat / Bastır (tap + press-and-hold) and Baştan buttons
@@ -361,6 +363,7 @@ function returnToSetup() {
   stepClayEl.classList.add('is-hidden');
   stepSizeEl.classList.remove('is-hidden');
   setupOverlay.classList.remove('is-hidden');
+  setCamRailVisible(false);
 }
 
 // Clicking "Baştan" resets the clay and re-opens the 2-step Size/Clay setup
@@ -375,6 +378,7 @@ btnFinish.addEventListener('click', () => {
   stage.classList.remove('is-archive');
   stage.classList.add('is-firing');
   kilnOverlay.classList.remove('is-hidden');
+  setCamRailVisible(false);
 
   currentPieceSaved = false;
   if (btnSaveArchive) {
@@ -404,6 +408,7 @@ btnFinish.addEventListener('click', () => {
       kilnOverlay.classList.add('is-hidden');
       showcaseHud.classList.remove('is-hidden');
       if (btnOpenArchive) btnOpenArchive.classList.remove('is-hidden');
+      setCamRailVisible(true);
     }
   );
 });
@@ -438,6 +443,7 @@ if (btnOpenPaint) {
       btnGlazeToggle.setAttribute('aria-pressed', String(isGloss));
     }
     potteryScene.enterPaintMode();
+    setCamRailVisible(true);
   });
 }
 
@@ -453,6 +459,7 @@ if (btnDonePaint) {
       btnSaveArchive.classList.remove('is-saved');
     }
     potteryScene.exitPaintMode();
+    setCamRailVisible(true);
   });
 }
 
@@ -560,6 +567,72 @@ const btnFillAll = document.getElementById('btn-fill-all');
 if (btnFillAll) {
   btnFillAll.addEventListener('click', () => {
     potteryScene.fillAllPaint();
+  });
+}
+
+// Global Right-Side Vertical Camera Elevation Slider
+const camRailEl = document.getElementById('cam-pitch-rail');
+const camTrackEl = document.getElementById('cam-pitch-track');
+const camFillEl = document.getElementById('cam-pitch-fill');
+const camThumbEl = document.getElementById('cam-pitch-thumb');
+const btnCamReset = document.getElementById('btn-cam-reset');
+
+function renderCamRailNorm(norm) {
+  const pct = Math.round(Math.max(0, Math.min(1, norm)) * 100);
+  if (camFillEl) camFillEl.style.height = `${pct}%`;
+  if (camThumbEl) camThumbEl.style.bottom = `${pct}%`;
+  if (camTrackEl) camTrackEl.setAttribute('aria-valuenow', String(pct));
+}
+
+function setCamRailVisible(show) {
+  if (!camRailEl) return;
+  camRailEl.classList.toggle('is-hidden', !show);
+  if (show) {
+    renderCamRailNorm(potteryScene.getCameraPitchNorm());
+  }
+}
+
+if (camTrackEl) {
+  const applyPointer = (e) => {
+    const rect = camTrackEl.getBoundingClientRect();
+    const norm = 1 - (e.clientY - rect.top) / Math.max(1, rect.height);
+    const clamped = Math.max(0, Math.min(1, norm));
+    potteryScene.setCameraPitchNorm(clamped);
+    renderCamRailNorm(clamped);
+  };
+
+  camTrackEl.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (camRailEl) camRailEl.classList.add('is-dragging');
+    try {
+      camTrackEl.setPointerCapture(e.pointerId);
+    } catch (_) {}
+    applyPointer(e);
+  });
+
+  camTrackEl.addEventListener('pointermove', (e) => {
+    if (!camRailEl || !camRailEl.classList.contains('is-dragging')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    applyPointer(e);
+  });
+
+  const endDrag = (e) => {
+    if (camRailEl) camRailEl.classList.remove('is-dragging');
+    try {
+      camTrackEl.releasePointerCapture(e.pointerId);
+    } catch (_) {}
+  };
+  camTrackEl.addEventListener('pointerup', endDrag);
+  camTrackEl.addEventListener('pointercancel', endDrag);
+}
+
+if (btnCamReset) {
+  btnCamReset.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const norm = potteryScene.resetCameraPitch();
+    renderCamRailNorm(norm);
   });
 }
 

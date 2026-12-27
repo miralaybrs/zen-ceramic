@@ -1483,3 +1483,126 @@ body {
   border-color: rgba(255, 218, 196, 0.95);
   background: linear-gradient(155deg, rgba(255, 234, 222, 0.88), rgba(242, 162, 124, 0.72));
 }
+
+/* Global Right-Side Vertical Camera Elevation Slider */
+.cam-rail {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 6px;
+  border-radius: 999px;
+  background: linear-gradient(160deg, rgba(255, 249, 230, 0.28), rgba(246, 212, 140, 0.14));
+  backdrop-filter: blur(14px) saturate(155%);
+  -webkit-backdrop-filter: blur(14px) saturate(155%);
+  border: 1.25px solid rgba(255, 252, 240, 0.56);
+  box-shadow:
+    0 8px 22px rgba(68, 44, 14, 0.2),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.72);
+  opacity: 0.76;
+  touch-action: none;
+  user-select: none;
+  transition: opacity 200ms ease, transform 220ms ease;
+}
+
+.cam-rail:hover,
+.cam-rail.is-dragging {
+  opacity: 1;
+}
+
+.cam-rail.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.cam-rail__reset {
+  appearance: none;
+  border: 1px solid rgba(255, 252, 240, 0.52);
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #3a220a;
+  background: linear-gradient(150deg, rgba(255, 252, 242, 0.62), rgba(248, 218, 152, 0.34));
+  cursor: pointer;
+  padding: 0;
+  touch-action: manipulation;
+  transition: transform 100ms ease;
+}
+
+.cam-rail__reset:active {
+  transform: scale(0.9);
+}
+
+.cam-rail__reset svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cam-rail__track {
+  position: relative;
+  width: 24px;
+  height: 144px;
+  display: flex;
+  justify-content: center;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.cam-rail__track::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 5px;
+  border-radius: 999px;
+  background: rgba(58, 34, 10, 0.24);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.cam-rail__fill {
+  position: absolute;
+  bottom: 4px;
+  width: 5px;
+  height: 25%;
+  border-radius: 999px;
+  background: linear-gradient(0deg, rgba(244, 184, 72, 0.92), rgba(255, 232, 162, 0.96));
+  pointer-events: none;
+}
+
+.cam-rail__thumb {
+  position: absolute;
+  left: 50%;
+  bottom: 25%;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  transform: translate(-50%, 50%);
+  background: linear-gradient(145deg, rgba(255, 250, 234, 0.96), rgba(242, 184, 78, 0.88));
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 3px 8px rgba(68, 44, 14, 0.34),
+    inset 0 1px 2px rgba(255, 255, 255, 0.95);
+  pointer-events: none;
+}
+
+.cam-rail__arrows {
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 700;
+  color: rgba(58, 34, 10, 0.72);
+  pointer-events: none;
+}

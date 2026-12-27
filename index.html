@@ -266,6 +266,27 @@
 
         <div class="tool-cursor" id="tool-cursor" aria-hidden="true"></div>
 
+        <!-- Global Right-Side Vertical Camera Elevation Slider (works in Sculpt, Paint, Showcase & Archive) -->
+        <aside class="cam-rail is-hidden" id="cam-pitch-rail" aria-label="Kamera açısı">
+          <button
+            type="button"
+            class="cam-rail__reset"
+            id="btn-cam-reset"
+            title="Kamera açısını sıfırla"
+            aria-label="Kamera açısını sıfırla"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h2l1.2-1.6A1.5 1.5 0 0 1 10.9 4h2.2a1.5 1.5 0 0 1 1.2.4L15.5 6h2A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-8Z" />
+              <circle cx="12" cy="12.5" r="3.2" />
+            </svg>
+          </button>
+          <div class="cam-rail__track" id="cam-pitch-track" role="slider" aria-label="Kamera yüksekliği" aria-valuemin="0" aria-valuemax="100" aria-valuenow="25">
+            <div class="cam-rail__fill" id="cam-pitch-fill"></div>
+            <div class="cam-rail__thumb" id="cam-pitch-thumb"></div>
+          </div>
+          <span class="cam-rail__arrows" aria-hidden="true">↕</span>
+        </aside>
+
         <!-- Kiln Firing Overlay (20°C -> 1050°C) -->
         <div class="kiln-overlay is-hidden" id="kiln-overlay" aria-live="polite">
           <div class="kiln-pill">

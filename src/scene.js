@@ -1622,6 +1622,45 @@ export class PotteryScene {
     this._showcase.peekBottom = Boolean(val);
   }
 
+  /**
+   * Global vertical camera elevation slider (0 = low/underside, 1 = high top-down view)
+   * Works smoothly across Sculpt (play), Paint, Showcase, and Archive modes!
+   */
+  setCameraPitchNorm(norm) {
+    const n = THREE.MathUtils.clamp(norm, 0, 1);
+    if (this.mode === 'archive') {
+      this._showcase.pitch = THREE.MathUtils.lerp(-1.55, 1.2, n);
+    } else if (this.mode === 'showcase' || this.mode === 'paint') {
+      this._showcase.pitch = THREE.MathUtils.lerp(-0.35, 1.45, n);
+    } else {
+      this._camOrbit.targetPitch = THREE.MathUtils.lerp(-0.25, 1.55, n);
+    }
+  }
+
+  getCameraPitchNorm() {
+    if (this.mode === 'archive') {
+      return THREE.MathUtils.clamp((this._showcase.pitch + 1.55) / (1.2 + 1.55), 0, 1);
+    }
+    if (this.mode === 'showcase' || this.mode === 'paint') {
+      return THREE.MathUtils.clamp((this._showcase.pitch + 0.35) / (1.45 + 0.35), 0, 1);
+    }
+    return THREE.MathUtils.clamp((this._camOrbit.targetPitch + 0.25) / (1.55 + 0.25), 0, 1);
+  }
+
+  resetCameraPitch() {
+    if (this.mode === 'archive') {
+      this._showcase.pitch = 0.28;
+    } else if (this.mode === 'showcase') {
+      this._showcase.pitch = 0.36;
+    } else if (this.mode === 'paint') {
+      this._showcase.pitch = 0.22;
+    } else {
+      this._camOrbit.targetYaw = 0;
+      this._camOrbit.targetPitch = 0;
+    }
+    return this.getCameraPitchNorm();
+  }
+
   resetClay() {
     this.audio.unlock();
     this.clay.reset();
@@ -2027,13 +2066,13 @@ export class PotteryScene {
         camZ = Math.cos(elevAngle) * dist;
       } else {
         const pitchOffset = isGalleryView
-          ? this._showcase.pitch * 1.85
-          : this._camOrbit.curPitch * 1.65;
+          ? this._showcase.pitch * 2.15
+          : this._camOrbit.curPitch * 2.05;
         const gyroY = isGalleryView ? this._parallax.curY * 0.55 : this._parallax.curY * 0.85;
         camY = THREE.MathUtils.clamp(
           this._baseCamY + pitchOffset - gyroY,
-          this._baseCamY - 0.95,
-          this._baseCamY + 2.8
+          this._baseCamY - 1.15,
+          this._baseCamY + 3.95
         );
       }
 
