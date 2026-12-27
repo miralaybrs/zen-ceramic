@@ -818,13 +818,13 @@ export class ClayPot {
       // Soft creamy porcelain / artisan ceramic glaze (NOT chrome/metal!):
       // Diffuse warm clay body underneath (roughness 0.44) + soft milky clearcoat sheen on top
       this.material.roughnessMap = this._glazeRoughnessMap;
-      this.material.roughness = 0.44;
-      this.material.clearcoat = 0.62;
-      this.material.clearcoatRoughness = 0.16;
+      this.material.roughness = 0.42;
+      this.material.clearcoat = 0.68;
+      this.material.clearcoatRoughness = 0.24;
       this.material.ior = 1.48;
-      this.material.reflectivity = 0.52;
-      this.material.bumpScale = 0.016;
-      this.material.envMapIntensity = 0.82;
+      this.material.reflectivity = 0.54;
+      this.material.bumpScale = 0.015;
+      this.material.envMapIntensity = 0.88;
     } else {
       // Silky matte bisque ceramic (raw tactile stoneware grain)
       this.material.roughnessMap = null;

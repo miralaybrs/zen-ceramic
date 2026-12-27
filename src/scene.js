@@ -353,11 +353,24 @@ export class PotteryScene {
       hdrLoader.load(
         'assets/studio.hdr',
         (hdrTex) => {
-          const rt = pmrem.fromEquirectangular(hdrTex);
+          // Wrap 360° HDRI in a sky sphere and pre-blur via PMREM sigma=0.055 so reflections look soft & porcelain-like (no sharp mirror window edges!)
+          hdrTex.mapping = THREE.EquirectangularReflectionMapping;
+          const blurScene = new THREE.Scene();
+          const sphereGeo = new THREE.SphereGeometry(20, 48, 24);
+          const sphereMat = new THREE.MeshBasicMaterial({
+            map: hdrTex,
+            side: THREE.BackSide
+          });
+          blurScene.add(new THREE.Mesh(sphereGeo, sphereMat));
+
+          const rt = pmrem.fromScene(blurScene, 0.055);
           if (this._envRenderTarget) this._envRenderTarget.dispose();
           this._envRenderTarget = rt;
           this.scene.environment = rt.texture;
           this.scene.environmentRotation.y = 0.65;
+
+          sphereGeo.dispose();
+          sphereMat.dispose();
           hdrTex.dispose();
           pmrem.dispose();
           resolve();
