@@ -815,25 +815,26 @@ export class ClayPot {
   _applyFiredFinish() {
     this.material.emissive.setRGB(0, 0, 0);
     if (this.glazeMode === 'gloss') {
-      // Melted kiln-fired glass glaze (Cam Sır) under real 360° indoor studio HDRI:
-      // Micro-roughness map breaks up sterile CG plastic highlights into organic hand-glazed ceramic sheen!
+      // Soft creamy porcelain / artisan ceramic glaze (NOT chrome/metal!):
+      // Diffuse warm clay body underneath (roughness 0.44) + soft milky clearcoat sheen on top
       this.material.roughnessMap = this._glazeRoughnessMap;
-      this.material.roughness = 0.16;
-      this.material.clearcoat = 1.0;
-      this.material.clearcoatRoughness = 0.045;
-      this.material.ior = 1.52;
-      this.material.reflectivity = 0.95;
-      this.material.bumpScale = 0.014;
-      this.material.envMapIntensity = 1.45;
+      this.material.roughness = 0.44;
+      this.material.clearcoat = 0.62;
+      this.material.clearcoatRoughness = 0.16;
+      this.material.ior = 1.48;
+      this.material.reflectivity = 0.52;
+      this.material.bumpScale = 0.016;
+      this.material.envMapIntensity = 0.82;
     } else {
       // Silky matte bisque ceramic (raw tactile stoneware grain)
       this.material.roughnessMap = null;
-      this.material.roughness = 0.8;
-      this.material.clearcoat = 0.04;
-      this.material.clearcoatRoughness = 0.55;
+      this.material.roughness = 0.84;
+      this.material.clearcoat = 0.02;
+      this.material.clearcoatRoughness = 0.6;
       this.material.ior = 1.45;
+      this.material.reflectivity = 0.25;
       this.material.bumpScale = 0.042;
-      this.material.envMapIntensity = 0.52;
+      this.material.envMapIntensity = 0.45;
     }
 
     if (this.hasPaint || this._previewPaint) {

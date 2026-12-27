@@ -1966,8 +1966,9 @@ export class PotteryScene {
         (targetPeek - this._showcase.peekProgress) * (1 - Math.exp(-7.5 * dt));
       const pk = this._showcase.peekProgress;
       if (pk > 0.001) {
-        // Lift ceramic cleanly into open gallery space above the buttons so the bottom stamp is unobstructed
-        const liftY = this.mode === 'archive' ? 0.95 : 1.55;
+        // Lift ceramic cleanly above the walnut pedestal & bottom buttons (scales with wide bowls/plates!)
+        const wideClearance = Math.max(1.75, this.clay.getRadiusAtHeight(this.clay.height) * 1.12);
+        const liftY = this.mode === 'archive' ? 0.95 : wideClearance;
         this.clay.mesh.position.y = pk * liftY;
         this.clay.mesh.rotation.x = -pk * 1.48;
       } else if (this.clay.mesh.position.y !== 0 || this.clay.mesh.rotation.x !== 0) {
