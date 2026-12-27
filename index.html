@@ -56,7 +56,7 @@
             </button>
             <button type="button" class="mode-btn mode-btn--shop" id="btn-mode-shop">
               <span class="mode-btn__title">Mağaza Modu</span>
-              <span class="mode-btn__sub">Müşteri siparişleri · Yakında</span>
+              <span class="mode-btn__sub">Müşteri siparişleri · Kariyer</span>
             </button>
           </div>
         </div>
@@ -302,6 +302,9 @@
             <div class="showcase-sub">Çevirip 360° incele</div>
           </div>
           <div class="showcase-actions">
+            <button type="button" class="setup-cta showcase-btn showcase-btn--deliver is-hidden" id="btn-deliver-order">
+              Siparişi Teslim Et
+            </button>
             <button type="button" class="setup-back showcase-btn" id="btn-open-paint">
               Boya & Sırla
             </button>
@@ -400,6 +403,70 @@
             </button>
           </div>
         </div>
+
+        <!-- Active Shop Order Live Tracker Pill -->
+        <div class="order-hud is-hidden" id="order-hud" aria-live="polite">
+          <div class="order-hud__info">
+            <span class="order-hud__title" id="order-hud-title">Sabah Çay Fincanı</span>
+            <span class="order-hud__reqs" id="order-hud-reqs">Krem · Küçük</span>
+          </div>
+          <div class="order-hud__right">
+            <span class="order-hud__match" id="order-hud-match">%0</span>
+            <button type="button" class="order-hud__guide is-active" id="btn-toggle-order-guide" aria-pressed="true" title="3D Hedef Rehberi">
+              Rehber
+            </button>
+          </div>
+        </div>
+
+        <!-- Shop Mode: Customer Order Book Modal -->
+        <section class="shop-modal is-hidden" id="shop-modal" aria-label="Mağaza Sipariş Defteri">
+          <div class="shop-panel">
+            <div class="shop-panel__header">
+              <div>
+                <h2 class="shop-panel__title">Sipariş Defteri</h2>
+                <div class="shop-panel__stats">
+                  <span class="shop-stat" id="shop-total-stars">★ 0 / 18</span>
+                  <span class="shop-stat shop-stat--gold" id="shop-total-gold">🪙 0</span>
+                </div>
+              </div>
+              <button type="button" class="archive-close" id="btn-close-shop" aria-label="Kapat">
+                ✕
+              </button>
+            </div>
+            <div class="shop-orders-list" id="shop-orders-list"></div>
+          </div>
+        </section>
+
+        <!-- Shop Mode: Order Delivery Evaluation Modal -->
+        <section class="delivery-modal is-hidden" id="delivery-modal" aria-label="Sipariş Değerlendirmesi">
+          <div class="delivery-card">
+            <div class="delivery-card__customer" id="delivery-customer">Elif</div>
+            <div class="delivery-card__stars" id="delivery-stars">★★★</div>
+            <p class="delivery-card__quote" id="delivery-quote"></p>
+
+            <div class="delivery-breakdown">
+              <div class="delivery-row">
+                <span>Form Uyumu</span>
+                <strong id="delivery-form-pct">%0</strong>
+              </div>
+              <div class="delivery-row">
+                <span>Kil & Boyut</span>
+                <strong id="delivery-mat-pct">%0</strong>
+              </div>
+              <div class="delivery-row">
+                <span>Boya / Sır / Damga</span>
+                <strong id="delivery-det-pct">%0</strong>
+              </div>
+            </div>
+
+            <div class="delivery-gold" id="delivery-gold">+120 🪙</div>
+
+            <div class="setup-actions">
+              <button type="button" class="setup-back" id="btn-delivery-retry">Tekrar Dene</button>
+              <button type="button" class="setup-cta" id="btn-delivery-book">Sipariş Defteri</button>
+            </div>
+          </div>
+        </section>
 
         <!-- 3D Archive / Collection Gallery Modal -->
         <section class="archive-modal is-hidden" id="archive-modal" aria-label="Atölye Arşivi">

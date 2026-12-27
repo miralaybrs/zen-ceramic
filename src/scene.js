@@ -7,6 +7,7 @@ import {
 } from './textures.js';
 import { ClayPot } from './clay.js';
 import { ClayAudio } from './audio.js';
+import { getOrderTargetProfile } from './orders.js';
 
 export const STAGE_WIDTH = 1512;
 export const STAGE_HEIGHT = 2168;
@@ -88,6 +89,8 @@ export class PotteryScene {
     this._fpsLastUpdate = performance.now();
     this._guideVisible = false;
     this._guideY = 1.1;
+    this._orderGuideGroup = null;
+    this._orderGuideEnabled = true;
 
     // Smooth cinematic zoom: starts further back during setup, glides closer into play mode on "Başla"
     this._camDist = SETUP_CAMERA_DISTANCE;
@@ -1369,6 +1372,9 @@ export class PotteryScene {
     this._setBackdrop('assets/atolye.jpg');
     this._setStudioWheelVisible(true, false, true);
     if (this.sparkPoints) this.sparkPoints.visible = false;
+    if (this._orderGuideGroup) {
+      this._orderGuideGroup.visible = this._orderGuideEnabled;
+    }
     const rect = this.stageEl.getBoundingClientRect();
     this._updateCameraProjection(Math.max(1, Math.round(rect.width)), Math.max(1, Math.round(rect.height)));
   }
@@ -1392,6 +1398,7 @@ export class PotteryScene {
     this._setBackdrop('assets/atolye.jpg');
     this._setStudioWheelVisible(true, false, true);
     if (this.sparkPoints) this.sparkPoints.visible = false;
+    if (this._orderGuideGroup) this._orderGuideGroup.visible = false;
     this.clay.reset();
     this._syncContactRing();
     this.audio.setKilnIntensity(0);
@@ -1420,6 +1427,7 @@ export class PotteryScene {
     this.wheelSpeed = 0;
     this.spinHoldTimer = 0;
     this._hideGuideVisual();
+    if (this._orderGuideGroup) this._orderGuideGroup.visible = false;
     this._setBackdrop('assets/firin.jpg');
     if (this.sparkPoints) this.sparkPoints.visible = true;
     this._firingElapsed = 0;
@@ -1664,6 +1672,87 @@ export class PotteryScene {
       this._camOrbit.targetPitch = 0;
     }
     return this.getCameraPitchNorm();
+  }
+
+  clearOrderTarget() {
+    if (this._orderGuideGroup) {
+      this.scene.remove(this._orderGuideGroup);
+      this._orderGuideGroup.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) obj.material.dispose();
+      });
+      this._orderGuideGroup = null;
+    }
+  }
+
+  /**
+   * Builds a lightweight translucent golden 3D target silhouette guide for Mağaza Modu orders.
+   */
+  setOrderTarget(order) {
+    this.clearOrderTarget();
+    if (!order) return;
+
+    const samples = 40;
+    const radii = getOrderTargetProfile(order, samples);
+    const h = order.targetHeight;
+    const pts = [];
+    for (let i = 0; i < samples; i++) {
+      const t = i / (samples - 1);
+      pts.push(new THREE.Vector2(radii[i], t * h));
+    }
+
+    const group = new THREE.Group();
+
+    // Soft translucent golden ghost silhouette shell
+    const shellGeo = new THREE.LatheGeometry(pts, 48);
+    const shellMat = new THREE.MeshBasicMaterial({
+      color: 0xffd57a,
+      transparent: true,
+      opacity: 0.14,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const shellMesh = new THREE.Mesh(shellGeo, shellMat);
+    group.add(shellMesh);
+
+    // Subtle crisp top-rim target ring so user sees exact target height & mouth width
+    const rimR = radii[samples - 1];
+    const rimGeo = new THREE.TorusGeometry(rimR, 0.014, 8, 56);
+    rimGeo.rotateX(Math.PI / 2);
+    const rimMat = new THREE.MeshBasicMaterial({
+      color: 0xffe49c,
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false
+    });
+    const rimMesh = new THREE.Mesh(rimGeo, rimMat);
+    rimMesh.position.y = h;
+    group.add(rimMesh);
+
+    // Subtle mid-belly guide ring
+    const midIdx = Math.floor(samples * 0.5);
+    const midGeo = new THREE.TorusGeometry(radii[midIdx], 0.009, 8, 56);
+    midGeo.rotateX(Math.PI / 2);
+    const midMat = new THREE.MeshBasicMaterial({
+      color: 0xffd57a,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false
+    });
+    const midMesh = new THREE.Mesh(midGeo, midMat);
+    midMesh.position.y = h * 0.5;
+    group.add(midMesh);
+
+    group.visible = this.mode === 'play' && this._orderGuideEnabled;
+    this._orderGuideGroup = group;
+    this.scene.add(group);
+  }
+
+  setOrderGuideVisible(show) {
+    this._orderGuideEnabled = Boolean(show);
+    if (this._orderGuideGroup) {
+      this._orderGuideGroup.visible = this.mode === 'play' && this._orderGuideEnabled;
+    }
   }
 
   resetClay() {

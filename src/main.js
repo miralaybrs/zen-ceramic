@@ -1,6 +1,17 @@
 import './style.css';
 import { PotteryScene } from './scene.js';
 import { deleteFromArchive, loadArchive, saveToArchive } from './archive.js';
+import { CLAY_PRESETS, CLAY_TYPES } from './clay.js';
+import {
+  SHOP_ORDERS,
+  buildOrderSilhouetteSvg,
+  computeFormSimilarity,
+  evaluateOrderDelivery,
+  getTotalStars,
+  isOrderUnlocked,
+  loadShopProgress,
+  recordShopCompletion
+} from './orders.js';
 
 const canvas = document.getElementById('pottery-canvas');
 const stage = document.getElementById('stage');
@@ -87,6 +98,7 @@ preloadAllAssets();
 if (btnModeSandbox) {
   btnModeSandbox.addEventListener('click', () => {
     potteryScene.audio.unlock();
+    exitShopMode();
     if (loadingScreen) loadingScreen.classList.add('is-done');
   });
 }
@@ -94,10 +106,8 @@ if (btnModeSandbox) {
 if (btnModeShop) {
   btnModeShop.addEventListener('click', () => {
     potteryScene.audio.unlock();
-    const sub = btnModeShop.querySelector('.mode-btn__sub');
-    if (sub) {
-      sub.textContent = 'Siparişler çok yakında açılıyor!';
-    }
+    if (loadingScreen) loadingScreen.classList.add('is-done');
+    openShopBook();
   });
 }
 
@@ -364,6 +374,10 @@ function returnToSetup() {
   stepSizeEl.classList.remove('is-hidden');
   setupOverlay.classList.remove('is-hidden');
   setCamRailVisible(false);
+  if (activeOrder) {
+    // In Shop Mode, clicking "Baştan" or "Yeni Parça" returns cleanly to the Order Book
+    openShopBook();
+  }
 }
 
 // Clicking "Baştan" resets the clay and re-opens the 2-step Size/Clay setup
@@ -378,6 +392,7 @@ btnFinish.addEventListener('click', () => {
   stage.classList.remove('is-archive');
   stage.classList.add('is-firing');
   kilnOverlay.classList.remove('is-hidden');
+  if (orderHudEl) orderHudEl.classList.add('is-hidden');
   setCamRailVisible(false);
 
   currentPieceSaved = false;
@@ -408,6 +423,11 @@ btnFinish.addEventListener('click', () => {
       kilnOverlay.classList.add('is-hidden');
       showcaseHud.classList.remove('is-hidden');
       if (btnOpenArchive) btnOpenArchive.classList.remove('is-hidden');
+      if (btnDeliverOrder) btnDeliverOrder.classList.toggle('is-hidden', !activeOrder);
+      if (orderHudEl && activeOrder) {
+        orderHudEl.classList.remove('is-hidden');
+        updateLiveOrderSimilarity();
+      }
       setCamRailVisible(true);
     }
   );
@@ -435,6 +455,7 @@ btnPhoto.addEventListener('click', () => {
 if (btnOpenPaint) {
   btnOpenPaint.addEventListener('click', () => {
     showcaseHud.classList.add('is-hidden');
+    if (orderHudEl) orderHudEl.classList.add('is-hidden');
     if (btnOpenArchive) btnOpenArchive.classList.add('is-hidden');
     if (paintHud) paintHud.classList.remove('is-hidden');
     if (btnGlazeToggle) {
@@ -451,6 +472,7 @@ if (btnDonePaint) {
   btnDonePaint.addEventListener('click', () => {
     if (paintHud) paintHud.classList.add('is-hidden');
     showcaseHud.classList.remove('is-hidden');
+    if (orderHudEl && activeOrder) orderHudEl.classList.remove('is-hidden');
     if (btnOpenArchive) btnOpenArchive.classList.remove('is-hidden');
     // Allow saving the newly painted version to archive
     currentPieceSaved = false;
@@ -633,6 +655,226 @@ if (btnCamReset) {
     e.stopPropagation();
     const norm = potteryScene.resetCameraPitch();
     renderCamRailNorm(norm);
+  });
+}
+
+// Mağaza Modu (Customer Orders, 3D Ghost Guide, Live Similarity & Delivery Scoring)
+const shopModal = document.getElementById('shop-modal');
+const shopOrdersList = document.getElementById('shop-orders-list');
+const shopTotalStarsEl = document.getElementById('shop-total-stars');
+const shopTotalGoldEl = document.getElementById('shop-total-gold');
+const btnCloseShop = document.getElementById('btn-close-shop');
+
+const orderHudEl = document.getElementById('order-hud');
+const orderHudTitleEl = document.getElementById('order-hud-title');
+const orderHudReqsEl = document.getElementById('order-hud-reqs');
+const orderHudMatchEl = document.getElementById('order-hud-match');
+const btnToggleOrderGuide = document.getElementById('btn-toggle-order-guide');
+const btnDeliverOrder = document.getElementById('btn-deliver-order');
+
+const deliveryModal = document.getElementById('delivery-modal');
+const deliveryCustomerEl = document.getElementById('delivery-customer');
+const deliveryStarsEl = document.getElementById('delivery-stars');
+const deliveryQuoteEl = document.getElementById('delivery-quote');
+const deliveryFormPctEl = document.getElementById('delivery-form-pct');
+const deliveryMatPctEl = document.getElementById('delivery-mat-pct');
+const deliveryDetPctEl = document.getElementById('delivery-det-pct');
+const deliveryGoldEl = document.getElementById('delivery-gold');
+const btnDeliveryRetry = document.getElementById('btn-delivery-retry');
+const btnDeliveryBook = document.getElementById('btn-delivery-book');
+
+let activeOrder = null;
+let orderGuideOn = true;
+
+function formatOrderReqs(order) {
+  const parts = [];
+  const clay = CLAY_TYPES[order.clayTypeKey];
+  const size = CLAY_PRESETS[order.sizeKey];
+  if (size) parts.push(size.label);
+  if (clay) parts.push(clay.name);
+  if (order.requirePaint) parts.push('Boyalı');
+  if (order.requireGloss) parts.push('Cam Sır');
+  if (order.requireStamp) parts.push('Damga');
+  return parts.join(' · ');
+}
+
+function updateLiveOrderSimilarity() {
+  if (!activeOrder || !orderHudMatchEl) return;
+  const sim = computeFormSimilarity(potteryScene.clay, activeOrder);
+  orderHudMatchEl.textContent = `%${sim}`;
+  orderHudMatchEl.classList.toggle('is-high', sim >= 78);
+}
+
+// Lightweight 5Hz live similarity readout while sculpting an order (zero frame-rate impact)
+setInterval(() => {
+  if (activeOrder && potteryScene.mode === 'play') {
+    updateLiveOrderSimilarity();
+  }
+}, 200);
+
+function exitShopMode() {
+  activeOrder = null;
+  potteryScene.clearOrderTarget();
+  if (shopModal) shopModal.classList.add('is-hidden');
+  if (deliveryModal) deliveryModal.classList.add('is-hidden');
+  if (orderHudEl) orderHudEl.classList.add('is-hidden');
+  if (btnDeliverOrder) btnDeliverOrder.classList.add('is-hidden');
+}
+
+function renderShopOrders() {
+  if (!shopOrdersList) return;
+  const progress = loadShopProgress();
+  const totalStars = getTotalStars(progress);
+  const maxStars = SHOP_ORDERS.length * 3;
+  if (shopTotalStarsEl) shopTotalStarsEl.textContent = `★ ${totalStars} / ${maxStars}`;
+  if (shopTotalGoldEl) shopTotalGoldEl.textContent = `🪙 ${progress.gold}`;
+
+  shopOrdersList.innerHTML = '';
+  for (const order of SHOP_ORDERS) {
+    const unlocked = isOrderUnlocked(order, progress);
+    const earned = progress.completed[order.id] || 0;
+    const starsStr = unlocked
+      ? '★'.repeat(earned) + '☆'.repeat(3 - earned)
+      : '🔒 Kilitli';
+
+    const clay = CLAY_TYPES[order.clayTypeKey];
+    const size = CLAY_PRESETS[order.sizeKey];
+    const tags = [
+      size ? size.label : order.sizeKey,
+      clay ? clay.name : '',
+      order.requirePaint ? 'Boyalı' : null,
+      order.requireGloss ? 'Cam Sır' : null,
+      order.requireStamp ? 'Damgalı' : null
+    ].filter(Boolean);
+
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `order-card${unlocked ? '' : ' is-locked'}`;
+    card.disabled = !unlocked;
+    card.innerHTML = `
+      ${buildOrderSilhouetteSvg(order)}
+      <div class="order-card__body">
+        <div class="order-card__top">
+          <span class="order-card__title">${order.index}. ${order.title}</span>
+          <span class="order-card__stars">${starsStr}</span>
+        </div>
+        <div class="order-card__note">${order.customer}: "${order.note}"</div>
+        <div class="order-card__tags">
+          ${tags.map((t) => `<span class="order-tag">${t}</span>`).join('')}
+          <span class="order-tag order-tag--gold">+${order.rewardGold} 🪙</span>
+        </div>
+      </div>
+    `;
+
+    if (unlocked) {
+      card.addEventListener('click', () => startShopOrder(order));
+    }
+    shopOrdersList.appendChild(card);
+  }
+}
+
+function openShopBook() {
+  renderShopOrders();
+  if (deliveryModal) deliveryModal.classList.add('is-hidden');
+  if (shopModal) shopModal.classList.remove('is-hidden');
+}
+
+function startShopOrder(order) {
+  activeOrder = order;
+  orderGuideOn = true;
+  if (shopModal) shopModal.classList.add('is-hidden');
+  if (deliveryModal) deliveryModal.classList.add('is-hidden');
+  setupOverlay.classList.add('is-hidden');
+  showcaseHud.classList.add('is-hidden');
+  if (paintHud) paintHud.classList.add('is-hidden');
+  stage.classList.remove('is-firing', 'is-showcase', 'is-archive');
+
+  // Reset clay to exact customer size & clay color, then enter wheel throwing with golden 3D guide!
+  potteryScene.enterSetupMode();
+  potteryScene.clay.setSize(order.sizeKey, false);
+  potteryScene.clay.setClayType(order.clayTypeKey, false);
+  potteryScene.clay.updateGeometry();
+  potteryScene.setOrderTarget(order);
+  potteryScene.setOrderGuideVisible(true);
+
+  if (orderHudTitleEl) orderHudTitleEl.textContent = `${order.customer} · ${order.title}`;
+  if (orderHudReqsEl) orderHudReqsEl.textContent = formatOrderReqs(order);
+  if (btnToggleOrderGuide) {
+    btnToggleOrderGuide.classList.add('is-active');
+    btnToggleOrderGuide.setAttribute('aria-pressed', 'true');
+  }
+  if (orderHudEl) orderHudEl.classList.remove('is-hidden');
+  hudTopEl.classList.remove('is-hidden');
+  if (btnOpenArchive) btnOpenArchive.classList.add('is-hidden');
+  if (wheelIndicatorEl && !wheelIndicatorEl.classList.contains('is-dismissed')) {
+    wheelIndicatorEl.classList.remove('is-hidden');
+  }
+
+  potteryScene.startSession();
+  setCamRailVisible(true);
+  updateLiveOrderSimilarity();
+}
+
+if (btnCloseShop) {
+  btnCloseShop.addEventListener('click', () => {
+    exitShopMode();
+    potteryScene.enterSetupMode();
+    stage.classList.remove('is-firing', 'is-showcase', 'is-archive');
+    hudTopEl.classList.add('is-hidden');
+    showcaseHud.classList.add('is-hidden');
+    if (paintHud) paintHud.classList.add('is-hidden');
+    if (btnOpenArchive) btnOpenArchive.classList.remove('is-hidden');
+    stepClayEl.classList.add('is-hidden');
+    stepSizeEl.classList.remove('is-hidden');
+    setupOverlay.classList.remove('is-hidden');
+    setCamRailVisible(false);
+  });
+}
+
+if (btnToggleOrderGuide) {
+  btnToggleOrderGuide.addEventListener('click', () => {
+    orderGuideOn = !orderGuideOn;
+    potteryScene.setOrderGuideVisible(orderGuideOn);
+    btnToggleOrderGuide.classList.toggle('is-active', orderGuideOn);
+    btnToggleOrderGuide.setAttribute('aria-pressed', String(orderGuideOn));
+  });
+}
+
+if (btnDeliverOrder) {
+  btnDeliverOrder.addEventListener('click', () => {
+    if (!activeOrder) return;
+    const res = evaluateOrderDelivery(potteryScene.clay, activeOrder);
+    if (res.passed) {
+      recordShopCompletion(activeOrder.id, res.stars, res.goldEarned);
+    }
+    if (deliveryCustomerEl) {
+      deliveryCustomerEl.textContent = `${activeOrder.customer} · ${activeOrder.title}`;
+    }
+    if (deliveryStarsEl) {
+      deliveryStarsEl.textContent = '★'.repeat(res.stars) + '☆'.repeat(3 - res.stars);
+    }
+    if (deliveryQuoteEl) deliveryQuoteEl.textContent = `"${res.quote}"`;
+    if (deliveryFormPctEl) deliveryFormPctEl.textContent = `%${res.formPct}`;
+    if (deliveryMatPctEl) deliveryMatPctEl.textContent = `%${res.materialPct}`;
+    if (deliveryDetPctEl) deliveryDetPctEl.textContent = `%${res.detailPct}`;
+    if (deliveryGoldEl) {
+      deliveryGoldEl.textContent = res.goldEarned > 0 ? `+${res.goldEarned} 🪙` : 'Tekrar Dene';
+    }
+    if (deliveryModal) deliveryModal.classList.remove('is-hidden');
+  });
+}
+
+if (btnDeliveryRetry) {
+  btnDeliveryRetry.addEventListener('click', () => {
+    if (activeOrder) {
+      startShopOrder(activeOrder);
+    }
+  });
+}
+
+if (btnDeliveryBook) {
+  btnDeliveryBook.addEventListener('click', () => {
+    openShopBook();
   });
 }
 
