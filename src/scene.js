@@ -253,6 +253,11 @@ export class PotteryScene {
     this.kilnLight.position.set(0, 2.2, 2.8);
     this.scene.add(this.kilnLight);
 
+    // Soft under-bounce light (turns on in Archive / Bottom Peek so the ceramic underside & stamp are clearly lit!)
+    this.bottomLight = new THREE.DirectionalLight(0xfff4e2, 0);
+    this.bottomLight.position.set(0.5, -6.5, 5.5);
+    this.scene.add(this.bottomLight);
+
     // Subtle front-left window specular highlight for wet clay sheen
     const specFill = new THREE.DirectionalLight(0xfff8ee, 0.32);
     specFill.position.set(-2.8, 4.8, 7.0);
@@ -1662,12 +1667,13 @@ export class PotteryScene {
         this.wheelGroup.rotation.y += 0.22 * dt;
       } else if (this.mode === 'showcase' || this.mode === 'archive') {
         if (!this._showcase.dragging) {
+          // When peeking at the bottom stamp, gently bring spin to rest so the signature is easy to read
+          const targetSpin = this._showcase.peekBottom ? 0 : 0.28;
           this.wheelGroup.rotation.y += this._showcase.yawVel * dt;
-          // Gentle inertia decay back to a calm slow gallery spin (0.28 rad/s)
           this._showcase.yawVel = THREE.MathUtils.lerp(
             this._showcase.yawVel,
-            0.28,
-            1 - Math.exp(-1.8 * dt)
+            targetSpin,
+            1 - Math.exp(-3.2 * dt)
           );
         }
       } else {
@@ -1886,12 +1892,21 @@ export class PotteryScene {
         (targetPeek - this._showcase.peekProgress) * (1 - Math.exp(-7.5 * dt));
       const pk = this._showcase.peekProgress;
       if (pk > 0.001) {
-        // Lift ceramic cleanly above pedestal and tip bottom toward the camera
-        this.clay.mesh.position.y = pk * 1.15;
-        this.clay.mesh.rotation.x = -pk * 1.32;
+        // Lift ceramic HIGH above the bottom buttons so the bottom stamp is centered in open screen space!
+        const liftY = this.mode === 'archive' ? 1.05 : 2.35;
+        this.clay.mesh.position.y = pk * liftY;
+        this.clay.mesh.rotation.x = -pk * 1.48;
       } else if (this.clay.mesh.position.y !== 0 || this.clay.mesh.rotation.x !== 0) {
         this.clay.mesh.position.y = 0;
         this.clay.mesh.rotation.x = 0;
+      }
+
+      // Gently illuminate underside when inspecting in Archive mode or peeking at the bottom stamp
+      if (this.bottomLight) {
+        const wantBottomLight =
+          this.mode === 'archive' ? 1.35 : pk > 0.02 ? pk * 1.25 : 0;
+        this.bottomLight.intensity +=
+          (wantBottomLight - this.bottomLight.intensity) * (1 - Math.exp(-8 * dt));
       }
 
       const isGalleryView =
@@ -1903,7 +1918,9 @@ export class PotteryScene {
         -2.6,
         2.6
       );
-      const lookY = isGalleryView ? this.clay.height * 0.42 + pk * 0.65 : 0;
+      const lookY = isGalleryView
+        ? this.clay.height * 0.42 + pk * (this.mode === 'archive' ? 0.35 : 0.95)
+        : 0;
 
       let camY;
       let camZ = this._baseCamZ;

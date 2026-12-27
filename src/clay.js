@@ -191,16 +191,17 @@ export class ClayPot {
     this.mesh.receiveShadow = true;
 
     // Artist's Maker's Mark stamp disc flush on the ceramic underside (visible when flipping/peeking underneath!)
-    const stampGeo = new THREE.CircleGeometry(0.55, 48);
-    stampGeo.rotateX(Math.PI / 2); // Faces downward (-Y)
+    const stampGeo = new THREE.CircleGeometry(0.58, 48);
+    // Rotate +90° on X so normal faces -Y (downward) and flip Z so text reads upright left-to-right!
+    stampGeo.rotateX(Math.PI / 2);
     this.stampMat = new THREE.MeshBasicMaterial({
       transparent: true,
-      opacity: 0.94,
+      opacity: 0.96,
       side: THREE.DoubleSide,
       depthWrite: false
     });
     this.stampMesh = new THREE.Mesh(stampGeo, this.stampMat);
-    this.stampMesh.position.y = -0.008;
+    this.stampMesh.position.y = -0.01;
     this.stampMesh.visible = false;
     this.mesh.add(this.stampMesh);
   }
@@ -265,11 +266,25 @@ export class ClayPot {
 
     ctx.clearRect(0, 0, size, size);
 
-    // High-contrast artisan stamp (warm gold/cream on dark Siyah clay, deep kiln-burnt brown on lighter clays)
-    const isDarkClay = this.clayTypeKey === 'clay_05' || this.clayTypeKey === 'clay_04';
-    const ink = isDarkClay ? 'rgba(244, 214, 162, 0.92)' : 'rgba(42, 22, 10, 0.88)';
+    // Flip vertically so when CircleGeometry is rotated +90° X (facing -Y) and tipped toward camera,
+    // the artist's signature reads 100% upright and left-to-right (never mirrored!)
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1, -1);
+    ctx.translate(-cx, -cy);
+
+    // High-contrast artisan stamp with subtle embossed kiln highlight + deep recessed ink
+    const isDarkClay =
+      this.clayTypeKey === 'clay_05' ||
+      this.clayTypeKey === 'clay_04' ||
+      this.clayTypeKey === 'clay_03';
+    const ink = isDarkClay ? 'rgba(255, 228, 178, 0.96)' : 'rgba(42, 22, 10, 0.92)';
+    const rimShadow = isDarkClay ? 'rgba(24, 12, 4, 0.55)' : 'rgba(255, 244, 224, 0.45)';
     ctx.strokeStyle = ink;
     ctx.fillStyle = ink;
+    ctx.shadowColor = rimShadow;
+    ctx.shadowBlur = 3;
+    ctx.shadowOffsetY = 1.5;
     ctx.lineWidth = 7;
 
     if (style === 'zen') {
@@ -313,6 +328,7 @@ export class ClayPot {
     ctx.beginPath();
     ctx.arc(cx, cy + 46, 3.5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
 
     if (this.stampMat.map) this.stampMat.map.dispose();
     const tex = new THREE.CanvasTexture(c);
@@ -1059,7 +1075,8 @@ export class ClayPot {
       // - Soft contact grounding shadow at the wheel base
       // - Subtle crevice shading in concave curves / under overhangs
       if (i < outerStart) {
-        ao[i] = 0.48;
+        // Keep bottom underside well-lit when fired/inspecting the maker's stamp
+        ao[i] = this.firedProgress > 0.5 ? 0.88 : 0.56;
       } else if (i <= outerEnd) {
         const t = (i - outerStart) / (n - 1);
         const footAO = THREE.MathUtils.lerp(0.56, 1.0, Math.min(1, t / 0.18));
