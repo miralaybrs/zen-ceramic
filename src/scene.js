@@ -443,9 +443,9 @@ export class PotteryScene {
       map: pedWood,
       bumpMap: pedBump,
       bumpScale: 0.024,
-      roughness: 0.46,
-      metalness: 0.04,
-      envMapIntensity: 0.72
+      roughness: 0.88,
+      metalness: 0.0,
+      envMapIntensity: 0.18
     });
     this.showcasePedestal = new THREE.Mesh(pedGeo, pedMat);
     this.showcasePedestal.position.y = -0.21;
@@ -672,10 +672,9 @@ export class PotteryScene {
       displacementMap: woodDepth,
       displacementScale: 0.032,
       displacementBias: -0.032,
-      roughnessMap: woodDepth,
-      roughness: 0.92,
-      metalness: 0.02,
-      envMapIntensity: 0.32
+      roughness: 0.96,
+      metalness: 0.0,
+      envMapIntensity: 0.14
     });
 
     // Subdivided foreground rustic wooden worktable so depth map creates real 3D plank relief
