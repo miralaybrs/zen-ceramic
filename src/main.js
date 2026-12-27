@@ -42,7 +42,7 @@ function preloadImage(src) {
 
 async function preloadAllAssets() {
   const startTime = performance.now();
-  const totalTasks = PRELOAD_IMAGES.length + 2; // 7 images + fonts + music
+  const totalTasks = PRELOAD_IMAGES.length + 3; // images + HDRI + fonts + music
   let completed = 0;
 
   const tick = (label) => {
@@ -56,6 +56,9 @@ async function preloadAllAssets() {
   const tasks = [
     ...PRELOAD_IMAGES.map((src) =>
       preloadImage(src).then(() => tick('Kil ve atölye dokuları yükleniyor...'))
+    ),
+    (potteryScene.envReadyPromise || Promise.resolve()).then(() =>
+      tick('Stüdyo HDR ışığı hazırlanıyor...')
     ),
     (document.fonts ? document.fonts.ready : Promise.resolve()).then(() =>
       tick('Yazı tipleri hazırlanıyor...')

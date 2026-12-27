@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import {
   createBaseMetalTextures,
   createWheelRimTextures,
@@ -221,8 +222,8 @@ export class PotteryScene {
     const hemi = new THREE.HemisphereLight(0xf2efe9, 0x382a1e, 0.26);
     this.scene.add(hemi);
 
-    // Warm primary window light from the left (strong sculptural shadows on wheel & right clay wall)
-    this.keyLight = new THREE.DirectionalLight(0xffeede, 3.6);
+    // Warm primary window light from the left (complements the 360° indoor studio HDRI with crisp cast shadows)
+    this.keyLight = new THREE.DirectionalLight(0xffeede, 2.85);
     this.keyLight.position.set(-7.8, 5.9, 3.0);
     this.keyLight.castShadow = true;
     this.keyLight.shadow.mapSize.set(1024, 1024);
@@ -239,12 +240,12 @@ export class PotteryScene {
     this.scene.add(this.keyLight);
 
     // Subtle cool fill from right-side window (kept low to preserve rich dark shadows)
-    const fillLight = new THREE.DirectionalLight(0xe4eeff, 0.18);
+    const fillLight = new THREE.DirectionalLight(0xe4eeff, 0.14);
     fillLight.position.set(6.8, 4.6, 3.0);
     this.scene.add(fillLight);
 
     // Crisp cool daylight RIM light from back-right to separate clay silhouette from studio background
-    const rimLight = new THREE.DirectionalLight(0xdcebff, 1.45);
+    const rimLight = new THREE.DirectionalLight(0xdcebff, 1.15);
     rimLight.position.set(5.4, 5.2, -6.4);
     this.scene.add(rimLight);
 
@@ -343,15 +344,31 @@ export class PotteryScene {
       skylight.material.dispose();
     };
 
-    // Immediate HDR env on frame 1, then enrich with atolye.jpg room colors once loaded
+    // Immediate fallback env on frame 1, then replace with real 360° indoor studio HDRI (.hdr)
     buildHdrStudioEnv(null);
 
-    const loader = new THREE.TextureLoader();
-    loader.load('assets/atolye.jpg', (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      buildHdrStudioEnv(tex);
-      tex.dispose();
-      pmrem.dispose();
+    const hdrLoader = new HDRLoader();
+    hdrLoader.setDataType(THREE.HalfFloatType);
+    this.envReadyPromise = new Promise((resolve) => {
+      hdrLoader.load(
+        'assets/studio.hdr',
+        (hdrTex) => {
+          const rt = pmrem.fromEquirectangular(hdrTex);
+          if (this._envRenderTarget) this._envRenderTarget.dispose();
+          this._envRenderTarget = rt;
+          this.scene.environment = rt.texture;
+          this.scene.environmentRotation.y = 0.65;
+          hdrTex.dispose();
+          pmrem.dispose();
+          resolve();
+        },
+        undefined,
+        () => {
+          // Graceful fallback if HDR fails to load
+          pmrem.dispose();
+          resolve();
+        }
+      );
     });
   }
 
@@ -395,13 +412,27 @@ export class PotteryScene {
     this.clayContactRing.position.y = 0.003;
     this.wheelGroup.add(this.clayContactRing);
 
-    // Elegant dark walnut gallery pedestal (shown ONLY in 360° showcase mode instead of spinning wheel)
+    // Rich dark-stained walnut wood gallery pedestal (shown in 360° showcase & paint modes)
+    const pedLoader = new THREE.TextureLoader();
+    const pedWood = pedLoader.load('assets/tahta.jpeg');
+    pedWood.colorSpace = THREE.SRGBColorSpace;
+    pedWood.wrapS = THREE.MirroredRepeatWrapping;
+    pedWood.wrapT = THREE.MirroredRepeatWrapping;
+    pedWood.repeat.set(1.6, 1.0);
+    const pedBump = pedLoader.load('assets/tahta_deepth.jpeg');
+    pedBump.wrapS = THREE.MirroredRepeatWrapping;
+    pedBump.wrapT = THREE.MirroredRepeatWrapping;
+    pedBump.repeat.set(1.6, 1.0);
+
     const pedGeo = new THREE.CylinderGeometry(1.75, 1.92, 0.42, 72);
     const pedMat = new THREE.MeshStandardMaterial({
-      color: 0x3a2618,
-      roughness: 0.52,
-      metalness: 0.08,
-      envMapIntensity: 0.5
+      color: 0x5c3c26,
+      map: pedWood,
+      bumpMap: pedBump,
+      bumpScale: 0.024,
+      roughness: 0.46,
+      metalness: 0.04,
+      envMapIntensity: 0.72
     });
     this.showcasePedestal = new THREE.Mesh(pedGeo, pedMat);
     this.showcasePedestal.position.y = -0.21;
@@ -409,6 +440,20 @@ export class PotteryScene {
     this.showcasePedestal.castShadow = true;
     this.showcasePedestal.visible = false;
     this.wheelGroup.add(this.showcasePedestal);
+
+    // Soft ambient-occlusion grounding ring on top of the walnut pedestal right under the ceramic foot
+    const pAoGeo = new THREE.PlaneGeometry(2.8, 2.8);
+    pAoGeo.rotateX(-Math.PI / 2);
+    this.pedestalAoMat = new THREE.MeshBasicMaterial({
+      map: slipTex,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false
+    });
+    this.pedestalAoMesh = new THREE.Mesh(pAoGeo, this.pedestalAoMat);
+    this.pedestalAoMesh.position.y = 0.004;
+    this.pedestalAoMesh.visible = false;
+    this.wheelGroup.add(this.pedestalAoMesh);
   }
 
   _createDustMotes() {
@@ -1341,6 +1386,7 @@ export class PotteryScene {
     if (this.baseMesh) this.baseMesh.visible = showWheel;
     if (this.clayContactRing) this.clayContactRing.visible = showWheel;
     if (this.showcasePedestal) this.showcasePedestal.visible = showPedestal;
+    if (this.pedestalAoMesh) this.pedestalAoMesh.visible = showPedestal;
     if (this.tableMesh) this.tableMesh.visible = showTable;
     if (this.aoMesh) this.aoMesh.visible = showTable;
   }
@@ -1927,6 +1973,9 @@ export class PotteryScene {
       } else if (this.clay.mesh.position.y !== 0 || this.clay.mesh.rotation.x !== 0) {
         this.clay.mesh.position.y = 0;
         this.clay.mesh.rotation.x = 0;
+      }
+      if (this.pedestalAoMat) {
+        this.pedestalAoMat.opacity = Math.max(0, 0.78 * (1 - pk * 1.4));
       }
 
       // Gently illuminate underside when inspecting in Archive mode or peeking at the bottom stamp

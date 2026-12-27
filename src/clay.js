@@ -162,6 +162,7 @@ export class ClayPot {
     this._compTex.wrapT = THREE.ClampToEdgeWrapping;
     this._compTex.anisotropy = 8;
     this._baseClayImage = null;
+    this._glazeRoughnessMap = this._createGlazeRoughnessMap();
 
     // MeshPhysicalMaterial: clearcoat models the real thin water/slip film on top of earthy clay!
     this.material = new THREE.MeshPhysicalMaterial({
@@ -778,26 +779,61 @@ export class ClayPot {
     }
   }
 
+  _createGlazeRoughnessMap() {
+    // Organic kiln-melted glaze micro-roughness (subtle porcelain orange-peel + horizontal flow variation)
+    const size = 256;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const img = ctx.createImageData(size, size);
+    const d = img.data;
+    for (let y = 0; y < size; y++) {
+      const band = Math.sin((y / size) * Math.PI * 26) * 14 + Math.sin((y / size) * Math.PI * 64) * 7;
+      for (let x = 0; x < size; x++) {
+        const ripple =
+          Math.sin((x / size) * Math.PI * 18 + (y / size) * Math.PI * 10) * 12 +
+          Math.cos((x / size) * Math.PI * 42 - (y / size) * Math.PI * 28) * 8;
+        const grain = (Math.random() - 0.5) * 18;
+        const v = Math.max(95, Math.min(255, Math.round(172 + band + ripple + grain)));
+        const idx = (y * size + x) * 4;
+        d[idx] = v;
+        d[idx + 1] = v;
+        d[idx + 2] = v;
+        d[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 2);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
   _applyFiredFinish() {
     this.material.emissive.setRGB(0, 0, 0);
     if (this.glazeMode === 'gloss') {
-      // Melted kiln-fired glass glaze (Cam Sır):
-      // Glass fills the clay pores (very smooth bumpScale) + crisp mirror-like specular reflections (IOR 1.54)
-      this.material.roughness = 0.08;
+      // Melted kiln-fired glass glaze (Cam Sır) under real 360° indoor studio HDRI:
+      // Micro-roughness map breaks up sterile CG plastic highlights into organic hand-glazed ceramic sheen!
+      this.material.roughnessMap = this._glazeRoughnessMap;
+      this.material.roughness = 0.16;
       this.material.clearcoat = 1.0;
-      this.material.clearcoatRoughness = 0.02;
-      this.material.ior = 1.54;
-      this.material.reflectivity = 1.0;
-      this.material.bumpScale = 0.009;
-      this.material.envMapIntensity = 1.85;
+      this.material.clearcoatRoughness = 0.045;
+      this.material.ior = 1.52;
+      this.material.reflectivity = 0.95;
+      this.material.bumpScale = 0.014;
+      this.material.envMapIntensity = 1.45;
     } else {
       // Silky matte bisque ceramic (raw tactile stoneware grain)
-      this.material.roughness = 0.78;
-      this.material.clearcoat = 0.05;
+      this.material.roughnessMap = null;
+      this.material.roughness = 0.8;
+      this.material.clearcoat = 0.04;
       this.material.clearcoatRoughness = 0.55;
       this.material.ior = 1.45;
       this.material.bumpScale = 0.042;
-      this.material.envMapIntensity = 0.42;
+      this.material.envMapIntensity = 0.52;
     }
 
     if (this.hasPaint || this._previewPaint) {
@@ -894,6 +930,24 @@ export class ClayPot {
     ctx.save();
     ctx.fillStyle = colorHex;
     ctx.fillRect(0, 0, s, s);
+
+    // Subtle artisan glaze depth: delicate vertical pooling + soft horizontal wheel-glaze brush flow
+    const poolGrad = ctx.createLinearGradient(0, 0, 0, s);
+    poolGrad.addColorStop(0, 'rgba(255, 250, 240, 0.14)');
+    poolGrad.addColorStop(0.35, 'rgba(255, 255, 255, 0)');
+    poolGrad.addColorStop(0.85, 'rgba(18, 10, 4, 0.12)');
+    poolGrad.addColorStop(1, 'rgba(18, 10, 4, 0.22)');
+    ctx.fillStyle = poolGrad;
+    ctx.fillRect(0, 0, s, s);
+
+    for (let y = 0; y < s; y += 3) {
+      const wave = Math.sin(y * 0.11) * 0.5 + Math.cos(y * 0.29) * 0.5;
+      ctx.fillStyle =
+        wave > 0
+          ? `rgba(255,252,244,${(wave * 0.045).toFixed(3)})`
+          : `rgba(20,12,6,${(Math.abs(wave) * 0.05).toFixed(3)})`;
+      ctx.fillRect(0, y, s, 2);
+    }
     ctx.restore();
 
     this.hasPaint = true;
@@ -1027,6 +1081,10 @@ export class ClayPot {
     // Wet raw clay (m=1): soft diffused damp satin sheen + deep tactile throwing bump (NOT mirror glass!)
     // Dry raw clay (m=0): lighter chalky bone-dry matte clay
     this.material.emissive.setRGB(0, 0, 0);
+    if (this.material.roughnessMap) {
+      this.material.roughnessMap = null;
+      this.material.needsUpdate = true;
+    }
     this.material.roughness = THREE.MathUtils.lerp(0.92, 0.54, m);
     this.material.clearcoat = wetCurve * 0.55;
     this.material.clearcoatRoughness = THREE.MathUtils.lerp(0.9, 0.28, m);
