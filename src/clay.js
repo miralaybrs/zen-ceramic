@@ -190,9 +190,25 @@ export class ClayPot {
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
 
+    // Dedicated planar-UV circular underside cap so the clay texture renders naturally (zero radial UV streaks!)
+    const capGeo = new THREE.CircleGeometry(1, 64);
+    capGeo.rotateX(Math.PI / 2);
+    this.bottomCapMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.82,
+      metalness: 0.0,
+      bumpScale: 0.032,
+      envMapIntensity: 0.45
+    });
+    this.bottomCapMesh = new THREE.Mesh(capGeo, this.bottomCapMat);
+    this.bottomCapMesh.position.y = -0.004;
+    this.bottomCapMesh.receiveShadow = true;
+    this.mesh.add(this.bottomCapMesh);
+    this._syncBottomCap();
+
     // Artist's Maker's Mark stamp disc flush on the ceramic underside (visible when flipping/peeking underneath!)
     const stampGeo = new THREE.CircleGeometry(0.58, 48);
-    // Rotate +90° on X so normal faces -Y (downward) and flip Z so text reads upright left-to-right!
+    // Rotate +90° on X so normal faces -Y; when tilted -90° on X toward camera, text reads 100% upright!
     stampGeo.rotateX(Math.PI / 2);
     this.stampMat = new THREE.MeshBasicMaterial({
       transparent: true,
@@ -201,7 +217,7 @@ export class ClayPot {
       depthWrite: false
     });
     this.stampMesh = new THREE.Mesh(stampGeo, this.stampMat);
-    this.stampMesh.position.y = -0.01;
+    this.stampMesh.position.y = -0.011;
     this.stampMesh.visible = false;
     this.mesh.add(this.stampMesh);
   }
@@ -266,13 +282,6 @@ export class ClayPot {
 
     ctx.clearRect(0, 0, size, size);
 
-    // Flip vertically so when CircleGeometry is rotated +90° X (facing -Y) and tipped toward camera,
-    // the artist's signature reads 100% upright and left-to-right (never mirrored!)
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(1, -1);
-    ctx.translate(-cx, -cy);
-
     // High-contrast artisan stamp with subtle embossed kiln highlight + deep recessed ink
     const isDarkClay =
       this.clayTypeKey === 'clay_05' ||
@@ -328,7 +337,6 @@ export class ClayPot {
     ctx.beginPath();
     ctx.arc(cx, cy + 46, 3.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
 
     if (this.stampMat.map) this.stampMat.map.dispose();
     const tex = new THREE.CanvasTexture(c);
@@ -345,6 +353,28 @@ export class ClayPot {
   clearBottomStamp() {
     this.stampInfo = null;
     if (this.stampMesh) this.stampMesh.visible = false;
+  }
+
+  _syncBottomCap() {
+    if (!this.bottomCapMesh || !this.bottomCapMat) return;
+    const r = Math.max(0.08, this.radii[0] - 0.008);
+    this.bottomCapMesh.scale.set(r, 1, r);
+    const cached = this._textureCache.get(this.clayTypeKey);
+    if (cached) {
+      if (this.bottomCapMat.map !== cached.map) {
+        this.bottomCapMat.map = cached.map;
+        this.bottomCapMat.bumpMap = cached.map;
+        this.bottomCapMat.needsUpdate = true;
+      }
+    }
+    // Authentic unglazed bisque foot when fired, or matching raw clay color
+    if (this.firedProgress > 0.5) {
+      this.bottomCapMat.color.copy(this._firedColor);
+      this.bottomCapMat.roughness = 0.86;
+    } else {
+      this.bottomCapMat.color.copy(this.material.color);
+      this.bottomCapMat.roughness = 0.78;
+    }
   }
 
   _applyPresetLimits(sizeKey) {
@@ -464,6 +494,7 @@ export class ClayPot {
       this.material.bumpMap = cached.bump;
       if (this.hasPaint) this._refreshCompositeTexture();
       this.material.needsUpdate = true;
+      this._syncBottomCap();
       return;
     }
 
@@ -488,6 +519,7 @@ export class ClayPot {
     this.material.map = map;
     this.material.bumpMap = fallbackBump;
     this.material.needsUpdate = true;
+    this._syncBottomCap();
 
     // Build hybrid horizontal wheel-throwing ring bump map once per clay type
     const img = new Image();
@@ -777,6 +809,7 @@ export class ClayPot {
       if (cached) this.material.map = cached.map;
     }
     this.material.needsUpdate = true;
+    this._syncBottomCap();
   }
 
   setGlazeMode(mode) {
@@ -1148,6 +1181,7 @@ export class ClayPot {
     const halfH = this.height * 0.5;
     this.geometry.boundingSphere.center.set(0, halfH, 0);
     this.geometry.boundingSphere.radius = Math.hypot(this.maxRadius, halfH) + 0.15;
+    this._syncBottomCap();
   }
 
   /**

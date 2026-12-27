@@ -1188,10 +1188,10 @@ export class PotteryScene {
       if (this._parallax.baseBeta === null) {
         this._parallax.baseBeta = e.beta;
       }
-      // Responsive ±18° phone tilt maps smoothly to -1..+1 for rich 3D gyro parallax
-      this._parallax.targetX = THREE.MathUtils.clamp(e.gamma / 18, -1, 1);
+      // Calm, refined phone tilt range (±34° horizontal, ±26° vertical) for smooth 3D gyro parallax
+      this._parallax.targetX = THREE.MathUtils.clamp(e.gamma / 34, -1, 1);
       const dBeta = e.beta - this._parallax.baseBeta;
-      this._parallax.targetY = THREE.MathUtils.clamp(dBeta / 16, -1, 1);
+      this._parallax.targetY = THREE.MathUtils.clamp(dBeta / 26, -1, 1);
     };
     this._onOrientation = onOrientation;
 
@@ -1468,17 +1468,19 @@ export class PotteryScene {
     this._setBackdrop('assets/boyama.jpg');
     this._setStudioWheelVisible(false);
     if (this.sparkPoints) this.sparkPoints.visible = false;
-    this._targetCamDist = 8.1;
-    this._showcase.pitch = 0.25;
+    this._targetCamDist = 8.4;
+    this._showcase.pitch = 0.22;
     this._showcase.peekBottom = false;
+    this._refreshCameraProjection();
   }
 
   exitPaintMode() {
     this.mode = 'showcase';
     this._setBackdrop('assets/boyama.jpg');
-    this._targetCamDist = 7.8;
+    this._targetCamDist = 8.0;
     this._showcase.yawVel = 0.34;
-    this._showcase.pitch = 0.42;
+    this._showcase.pitch = 0.36;
+    this._refreshCameraProjection();
   }
 
   setPaintColor(hex) {
@@ -1583,14 +1585,31 @@ export class PotteryScene {
 
     this.camera.aspect = aspect;
 
-    // In pure archive inspection mode, center the single ceramic right in the middle of the gallery!
-    const targetX = this.mode === 'archive' ? w * 0.5 : w * (TARGET_PIXEL_X / STAGE_WIDTH);
-    const targetY = this.mode === 'archive' ? h * 0.62 : h * (TARGET_PIXEL_Y / STAGE_HEIGHT);
+    // Position the ceramic cleanly above bottom controls in Paint, Showcase, and Archive modes
+    const isElevatedView =
+      this.mode === 'archive' || this.mode === 'paint' || this.mode === 'showcase';
+    const targetX = isElevatedView ? w * 0.5 : w * (TARGET_PIXEL_X / STAGE_WIDTH);
+    const targetY =
+      this.mode === 'paint'
+        ? h * 0.54
+        : this.mode === 'showcase'
+          ? h * 0.60
+          : this.mode === 'archive'
+            ? h * 0.58
+            : h * (TARGET_PIXEL_Y / STAGE_HEIGHT);
     const offsetX = w * 0.5 - targetX;
     const offsetY = h * 0.5 - targetY;
 
     this.camera.setViewOffset(w, h, offsetX, offsetY, w, h);
     this.camera.updateProjectionMatrix();
+  }
+
+  _refreshCameraProjection() {
+    const rect = this.stageEl.getBoundingClientRect();
+    this._updateCameraProjection(
+      Math.max(1, Math.round(rect.width)),
+      Math.max(1, Math.round(rect.height))
+    );
   }
 
   _initResize() {
@@ -1657,9 +1676,10 @@ export class PotteryScene {
           if (this.sparkPoints) this.sparkPoints.visible = false;
           this._setBackdrop('assets/boyama.jpg');
           this._setStudioWheelVisible(false);
-          this._targetCamDist = 7.8;
+          this._targetCamDist = 8.0;
           this._showcase.yawVel = 0.36;
-          this._showcase.pitch = 0.42;
+          this._showcase.pitch = 0.36;
+          this._refreshCameraProjection();
           if (this._onShowcaseReady) this._onShowcaseReady();
         }
       } else if (this.mode === 'paint') {
@@ -1667,14 +1687,21 @@ export class PotteryScene {
         this.wheelGroup.rotation.y += 0.22 * dt;
       } else if (this.mode === 'showcase' || this.mode === 'archive') {
         if (!this._showcase.dragging) {
-          // When peeking at the bottom stamp, gently bring spin to rest so the signature is easy to read
-          const targetSpin = this._showcase.peekBottom ? 0 : 0.28;
-          this.wheelGroup.rotation.y += this._showcase.yawVel * dt;
-          this._showcase.yawVel = THREE.MathUtils.lerp(
-            this._showcase.yawVel,
-            targetSpin,
-            1 - Math.exp(-3.2 * dt)
-          );
+          if (this._showcase.peekBottom) {
+            // Smoothly align wheel rotation to nearest front-facing 2*PI so bottom stamp is always 100% upright!
+            this._showcase.yawVel = 0;
+            const twoPi = Math.PI * 2;
+            const targetRot = Math.round(this.wheelGroup.rotation.y / twoPi) * twoPi;
+            this.wheelGroup.rotation.y +=
+              (targetRot - this.wheelGroup.rotation.y) * (1 - Math.exp(-7.0 * dt));
+          } else {
+            this.wheelGroup.rotation.y += this._showcase.yawVel * dt;
+            this._showcase.yawVel = THREE.MathUtils.lerp(
+              this._showcase.yawVel,
+              0.28,
+              1 - Math.exp(-3.2 * dt)
+            );
+          }
         }
       } else {
         // 'play' mode: Rotate wheel + clay together; smoothly brake over ~1.5s when user touches/holds rim to stop
@@ -1877,12 +1904,13 @@ export class PotteryScene {
         1
       );
 
-      // Combine persistent drag-to-peek camera orbit + smooth hardware gyro parallax
+      // Combine persistent drag-to-peek camera orbit + calm silky hardware gyro parallax
       const pLerp = 1 - Math.exp(-7.5 * dt);
+      const gyroLerp = 1 - Math.exp(-3.2 * dt);
       this._camOrbit.curYaw += (this._camOrbit.targetYaw - this._camOrbit.curYaw) * pLerp;
       this._camOrbit.curPitch += (this._camOrbit.targetPitch - this._camOrbit.curPitch) * pLerp;
-      this._parallax.curX += (this._parallax.targetX - this._parallax.curX) * pLerp;
-      this._parallax.curY += (this._parallax.targetY - this._parallax.curY) * pLerp;
+      this._parallax.curX += (this._parallax.targetX - this._parallax.curX) * gyroLerp;
+      this._parallax.curY += (this._parallax.targetY - this._parallax.curY) * gyroLerp;
 
       // Smooth lift-and-tilt animation when inspecting the bottom Artist's Maker's Stamp!
       const wantPeek =
@@ -1892,8 +1920,8 @@ export class PotteryScene {
         (targetPeek - this._showcase.peekProgress) * (1 - Math.exp(-7.5 * dt));
       const pk = this._showcase.peekProgress;
       if (pk > 0.001) {
-        // Lift ceramic HIGH above the bottom buttons so the bottom stamp is centered in open screen space!
-        const liftY = this.mode === 'archive' ? 1.05 : 2.35;
+        // Lift ceramic cleanly into open gallery space above the buttons so the bottom stamp is unobstructed
+        const liftY = this.mode === 'archive' ? 0.95 : 1.55;
         this.clay.mesh.position.y = pk * liftY;
         this.clay.mesh.rotation.x = -pk * 1.48;
       } else if (this.clay.mesh.position.y !== 0 || this.clay.mesh.rotation.x !== 0) {
@@ -1913,13 +1941,13 @@ export class PotteryScene {
         this.mode === 'showcase' || this.mode === 'paint' || this.mode === 'archive';
       const camX = THREE.MathUtils.clamp(
         isGalleryView
-          ? this._parallax.curX * 0.65
-          : this._camOrbit.curYaw * 2.15 + this._parallax.curX * 1.0,
+          ? this._parallax.curX * 0.42
+          : this._camOrbit.curYaw * 2.15 + this._parallax.curX * 0.58,
         -2.6,
         2.6
       );
       const lookY = isGalleryView
-        ? this.clay.height * 0.42 + pk * (this.mode === 'archive' ? 0.35 : 0.95)
+        ? this.clay.height * 0.44 + pk * (this.mode === 'archive' ? 0.35 : 0.72)
         : 0;
 
       let camY;
@@ -1927,20 +1955,21 @@ export class PotteryScene {
       if (this.mode === 'archive') {
         // True spherical vertical orbit so user can inspect BOTH the underside foot & top hollow interior!
         const elevAngle = THREE.MathUtils.clamp(
-          0.22 + this._showcase.pitch * 0.82,
+          0.22 + this._showcase.pitch * 0.82 - this._parallax.curY * 0.16,
           -1.38,
           1.18
         );
         const dist = this._camDist;
-        camY = lookY + Math.sin(elevAngle) * dist - this._parallax.curY * 0.35;
+        camY = lookY + Math.sin(elevAngle) * dist;
         camZ = Math.cos(elevAngle) * dist;
       } else {
         const pitchOffset = isGalleryView
-          ? this._showcase.pitch * 2.1
+          ? this._showcase.pitch * 1.85
           : this._camOrbit.curPitch * 1.65;
+        const gyroY = isGalleryView ? this._parallax.curY * 0.55 : this._parallax.curY * 0.85;
         camY = THREE.MathUtils.clamp(
-          this._baseCamY + pitchOffset - this._parallax.curY * 0.42,
-          this._baseCamY - 0.55,
+          this._baseCamY + pitchOffset - gyroY,
+          this._baseCamY - 0.95,
           this._baseCamY + 2.8
         );
       }
